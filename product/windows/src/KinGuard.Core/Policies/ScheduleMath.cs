@@ -1,7 +1,7 @@
 using System.Globalization;
 using KinGuard.Core.Contract;
 
-namespace KinGuard.Core.Policy;
+namespace KinGuard.Core.Policies;
 
 /// <summary>A concrete occurrence of a schedule in device-local wall-clock time.</summary>
 public sealed record ScheduleWindow(Schedule Schedule, DateTime LocalStart, DateTime LocalEnd);

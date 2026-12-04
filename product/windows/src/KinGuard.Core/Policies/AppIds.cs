@@ -1,4 +1,4 @@
-namespace KinGuard.Core.Policy;
+namespace KinGuard.Core.Policies;
 
 /// <summary>
 /// Normalisation of Windows app identifiers. Contract AppRule.appId is an exe name on Windows;

@@ -1,7 +1,7 @@
 using KinGuard.Core.Contract;
 using PolicyModel = KinGuard.Core.Contract.Policy;
 
-namespace KinGuard.Core.Policy;
+namespace KinGuard.Core.Policies;
 
 public enum LockReason
 {

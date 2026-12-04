@@ -103,3 +103,9 @@ Alerts the backend must create automatically: any `tamper` event (critical), dev
 - Cross-family access returns 404 (not 403).
 - iOS: `AppRule.appId` may hold an opaque Apple token reference (`"ios-token:<localId>"`); actual ApplicationTokens live only on the child device.
 - Planned (not yet implemented): device WebSocket auth via one-time ticket `POST /v1/devices/ws-ticket -> { ticket, expiresAt }` used as `?ticket=` instead of the long-lived token.
+
+## v1.2: UAE launch market
+- Default `Child.timeZone` = "Asia/Dubai". Locales: `en` and `ar` (full RTL) on every child-facing and parent-facing surface.
+- Schedule presets: UAE school days Mon–Fri (weekend Sat–Sun), bedtime.
+- Children's data hosted in a UAE cloud region; comply with Federal Decree-Law 26/2025 (Child Digital Safety) and PDPL. Verifiable parental consent for under-13s.
+- Anti-bypass is the top product priority (Android Device Owner restrictions, Windows standard account + browser/DoH/VPN blocking).

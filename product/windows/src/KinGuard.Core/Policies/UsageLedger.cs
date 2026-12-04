@@ -1,4 +1,4 @@
-namespace KinGuard.Core.Policy;
+namespace KinGuard.Core.Policies;
 
 /// <summary>
 /// Foreground screen-time accounting for one device-local calendar day. Not thread-safe; the owner

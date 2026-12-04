@@ -9,7 +9,9 @@ export function PauseToggle({ childId, childName }: { childId: string; childName
   const setPaused = useSetPaused(childId);
   const paused = !!policy?.paused;
   const disabled = !policy;
-  const toggle = () => !disabled && setPaused.mutate(!paused);
+  const toggle = () => {
+    if (!disabled) setPaused.mutate(!paused);
+  };
 
   return (
     <Pressable

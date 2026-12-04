@@ -1,4 +1,4 @@
-namespace KinGuard.Core.Policy;
+namespace KinGuard.Core.Policies;
 
 /// <summary>
 /// Device-side state that modifies the server policy: lock_now / unlock commands, approved requests.

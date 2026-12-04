@@ -34,7 +34,7 @@ export interface MockOptions {
   now?: () => Date;
 }
 
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 export class MockApiClient implements ApiClient {
   readonly mode = 'mock' as const;

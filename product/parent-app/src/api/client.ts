@@ -181,10 +181,10 @@ export class HttpApiClient implements ApiClient {
     return this.request('PUT', `/children/${enc(childId)}/policy`, PolicySchema, toPolicyInput(policy));
   }
   lock(childId: string, until?: string) {
-    return this.request('POST', `/children/${enc(childId)}/lock`, null, until ? { until } : {});
+    return this.request<void>('POST', `/children/${enc(childId)}/lock`, null, until ? { until } : {});
   }
   unlock(childId: string) {
-    return this.request('POST', `/children/${enc(childId)}/unlock`, null, {});
+    return this.request<void>('POST', `/children/${enc(childId)}/unlock`, null, {});
   }
   createPairingCode(childId: string) {
     return this.request('POST', `/children/${enc(childId)}/pairing-code`, PairingCodeSchema, {});

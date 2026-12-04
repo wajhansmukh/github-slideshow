@@ -104,8 +104,9 @@ class EventQueueTest {
         val t3 = tamper()
         q.enqueue(t3) // web_visit dropped
         assertEquals(listOf(t1.id, t2.id, t3.id), q.snapshot().map { it.id })
-        q.enqueue(tamper()) // all tamper: oldest... rank equal -> newest index dropped? must keep the oldest-first semantics
-        assertEquals(3, q.size)
+        val t4 = tamper()
+        q.enqueue(t4) // only tamper left: the oldest is dropped as a last resort
+        assertEquals(listOf(t2.id, t3.id, t4.id), q.snapshot().map { it.id })
     }
 
     @Test fun `backoff grows exponentially with cap and jitter bounds`() {

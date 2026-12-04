@@ -66,3 +66,18 @@ class TamperMonitor(
 
     private fun revoked(detail: String) = EventData.Tamper(TamperKind.PERMISSION_REVOKED, detail)
 }
+
+/**
+ * Safe Mode disables third-party apps, so the agent cannot observe it directly (without Device
+ * Owner's DISALLOW_SAFE_BOOT). It can notice afterwards that the boot counter advanced by more
+ * than one since it last ran, i.e. the device booted at least once without the agent.
+ */
+object BootGapDetector {
+    fun check(lastSeenBootCount: Int?, currentBootCount: Int): EventData.Tamper? {
+        if (lastSeenBootCount == null || currentBootCount <= lastSeenBootCount + 1) return null
+        return EventData.Tamper(
+            TamperKind.SAFE_MODE,
+            "booted_without_agent count=${currentBootCount - lastSeenBootCount - 1} (safe mode or agent disabled)",
+        )
+    }
+}
