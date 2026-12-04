@@ -286,6 +286,10 @@ public struct PairResponse: Codable, Equatable, Sendable {
     public var deviceToken: String
     public var childId: String
     public var policy: Policy
+    /// v1.1
+    public var childDisplayName: String?
+    /// PROPOSED (not in contract): `Child.timeZone`, see CONTRACT-NOTES.md.
+    public var childTimeZone: String?
 }
 
 public struct EventBatch: Codable, Equatable, Sendable {

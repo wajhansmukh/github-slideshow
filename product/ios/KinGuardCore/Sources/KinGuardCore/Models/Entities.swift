@@ -41,6 +41,8 @@ public struct Child: Codable, Equatable, Sendable {
     public var displayName: String
     public var birthYear: Int
     public var ageBand: AgeBand
+    /// v1.1: IANA zone in which "today" (budgets, bonus, schedules) is evaluated.
+    public var timeZone: String?
 }
 
 public struct Device: Codable, Equatable, Sendable {
@@ -70,11 +72,14 @@ public struct Policy: Codable, Equatable, Sendable {
     public var web: WebPolicy
     public var location: LocationPolicy
     public var bonusMinutesToday: Int
+    /// PROPOSED (not in contract): the child's `Child.timeZone` echoed in the policy so devices can
+    /// learn it without a parent-only endpoint. Optional; see CONTRACT-NOTES.md.
+    public var childTimeZone: String?
 
     public init(childId: String, version: Int, updatedAt: Date, paused: Bool = false, pausedUntil: Date? = nil,
                 dailyBudgetMinutes: Int? = nil, schedules: [Schedule] = [], appRules: [AppRule] = [],
                 web: WebPolicy = WebPolicy(), location: LocationPolicy = LocationPolicy(),
-                bonusMinutesToday: Int = 0) {
+                bonusMinutesToday: Int = 0, childTimeZone: String? = nil) {
         self.childId = childId
         self.version = version
         self.updatedAt = updatedAt
@@ -86,10 +91,11 @@ public struct Policy: Codable, Equatable, Sendable {
         self.web = web
         self.location = location
         self.bonusMinutesToday = bonusMinutesToday
+        self.childTimeZone = childTimeZone
     }
 
     enum CodingKeys: String, CodingKey {
-        case childId, version, updatedAt, paused, pausedUntil, dailyBudgetMinutes, schedules, appRules, web, location, bonusMinutesToday
+        case childId, version, updatedAt, paused, pausedUntil, dailyBudgetMinutes, schedules, appRules, web, location, bonusMinutesToday, childTimeZone
     }
 
     public init(from decoder: Decoder) throws {
@@ -105,6 +111,7 @@ public struct Policy: Codable, Equatable, Sendable {
         web = try c.decodeIfPresent(WebPolicy.self, forKey: .web) ?? WebPolicy()
         location = try c.decodeIfPresent(LocationPolicy.self, forKey: .location) ?? LocationPolicy()
         bonusMinutesToday = try c.decodeIfPresent(Int.self, forKey: .bonusMinutesToday) ?? 0
+        childTimeZone = try c.decodeIfPresent(String.self, forKey: .childTimeZone)
     }
 }
 
