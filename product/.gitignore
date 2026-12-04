@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.expo/
+.gradle/
+.dotnet/
+bin/
+obj/
+*.log
+.env
+.pgdata/
