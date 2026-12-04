@@ -94,10 +94,10 @@ class TrustedClock(
             anchor = a.copy(lastWallMillis = sample.wallMillis, lastElapsedMillis = sample.elapsedMillis)
         } else {
             // Reboot: the last trusted time is a lower bound for "now".
-            val lastTrusted = lastTrusted(a)
-            val behind = lastTrusted - sample.wallMillis
+            val trustedFloor = lastTrusted(a)
+            val behind = trustedFloor - sample.wallMillis
             if (behind > tolerance.toMillis()) findings += ClockFinding.WentBackwardsAcrossReboot(Duration.ofMillis(behind))
-            val base = maxOf(sample.wallMillis, lastTrusted)
+            val base = maxOf(sample.wallMillis, trustedFloor)
             anchor = TimeAnchor(base, sample.elapsedMillis, sample.bootCount, false, sample.wallMillis, sample.elapsedMillis)
         }
         return findings
