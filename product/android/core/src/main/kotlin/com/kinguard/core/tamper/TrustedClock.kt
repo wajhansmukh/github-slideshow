@@ -54,7 +54,7 @@ class TrustedClock(
         if (a.bootCount != sample.bootCount) {
             // Rebooted since the anchor; monotonic time restarted. Until the next server sync,
             // use the wall clock but never earlier than the last trusted time.
-            return Instant.ofEpochMilli(maxOf(sample.wallMillis, a.trustedEpochMillis))
+            return Instant.ofEpochMilli(maxOf(sample.wallMillis, lastTrusted(a)))
         }
         return Instant.ofEpochMilli(a.trustedEpochMillis + (sample.elapsedMillis - a.elapsedMillis))
     }
@@ -94,7 +94,7 @@ class TrustedClock(
             anchor = a.copy(lastWallMillis = sample.wallMillis, lastElapsedMillis = sample.elapsedMillis)
         } else {
             // Reboot: the last trusted time is a lower bound for "now".
-            val lastTrusted = a.trustedEpochMillis + (a.lastElapsedMillis - a.elapsedMillis)
+            val lastTrusted = lastTrusted(a)
             val behind = lastTrusted - sample.wallMillis
             if (behind > tolerance.toMillis()) findings += ClockFinding.WentBackwardsAcrossReboot(Duration.ofMillis(behind))
             val base = maxOf(sample.wallMillis, lastTrusted)
@@ -102,4 +102,7 @@ class TrustedClock(
         }
         return findings
     }
+
+    /** Latest instant we know was real: the anchor advanced to the last same-boot check. */
+    private fun lastTrusted(a: TimeAnchor): Long = a.trustedEpochMillis + (a.lastElapsedMillis - a.elapsedMillis)
 }

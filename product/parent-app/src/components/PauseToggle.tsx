@@ -24,7 +24,7 @@ export function PauseToggle({ childId, childName }: { childId: string; childName
       <View style={{ flex: 1 }}>
         <Text style={[styles.title, paused && { color: '#FFFFFF' }]}>{paused ? 'Paused: devices locked' : 'Pause all devices'}</Text>
         <Text style={[styles.sub, paused && { color: '#FFFFFF' }]}>
-          {paused ? 'Calls and emergency features still work.' : 'Instantly locks every device.'}
+          {paused ? 'Online devices lock within seconds. Tap to unlock.' : 'Locks every device right away, even offline ones when they reconnect.'}
         </Text>
       </View>
       <Switch

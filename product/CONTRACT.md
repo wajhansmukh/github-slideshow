@@ -95,3 +95,11 @@ WS   /v1/devices/ws?token=...     server sends Command, device sends Event
 WS   /v1/parents/ws?token=...     server pushes { kind: "alert"|"device_status"|"request", payload }
 ```
 Alerts the backend must create automatically: any `tamper` event (critical), device offline > 30 min while not in a schedule (warning), new `app_installed` (info), `geofence` transition (info), `request` (info), blocked `adult` web visit (warning).
+
+## v1.1 additions (adopted after first workstream reports; additive, v1 clients keep working)
+- `Child.timeZone` (IANA, e.g. "America/New_York"). "Today" for budgets, bonus minutes and schedules is evaluated in this zone. Missing = UTC (current backend behaviour).
+- `Request { id, childId, deviceId, kind, target?, minutes?, message?, status: "pending"|"approved"|"denied", answeredMinutes?, createdAt, answeredAt? }` (as implemented in backend).
+- `POST /v1/alerts/:id/read` -> 204. Pair response also includes `childDisplayName`. `GET /health`.
+- Cross-family access returns 404 (not 403).
+- iOS: `AppRule.appId` may hold an opaque Apple token reference (`"ios-token:<localId>"`); actual ApplicationTokens live only on the child device.
+- Planned (not yet implemented): device WebSocket auth via one-time ticket `POST /v1/devices/ws-ticket -> { ticket, expiresAt }` used as `?ticket=` instead of the long-lived token.
