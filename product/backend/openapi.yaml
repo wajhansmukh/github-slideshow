@@ -1,0 +1,421 @@
+openapi: 3.1.0
+info:
+  title: KinGuard Backend API
+  version: 0.1.0
+  description: |
+    MVP API per product/CONTRACT.md. Parent endpoints use `Authorization: Bearer <JWT>`;
+    device endpoints use `Authorization: Bearer <deviceToken>` (from /v1/devices/pair).
+    WebSockets (not expressible in OpenAPI, documented here):
+      - `GET /v1/devices/ws?token=<deviceToken>`: server sends `Command` JSON; device sends `Event` JSON,
+        `{ "events": Event[] }`, or an ack `{ "commandId": "<uuid>" }`. Invalid events get `{ "error": "rejected_events", rejected }`.
+      - `GET /v1/parents/ws?token=<JWT>`: server pushes `{ "kind": "alert"|"device_status"|"request", "payload": Alert|Device|Request }`.
+    Monitoring is always disclosed to the child; there are no covert features.
+servers:
+  - url: http://localhost:8080
+security:
+  - parentJwt: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Liveness + DB check
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { ok: { type: boolean } } } } } }
+  /v1/auth/register:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, displayName, familyName]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                displayName: { type: string }
+                familyName: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  parent: { $ref: '#/components/schemas/Parent' }
+                  family: { $ref: '#/components/schemas/Family' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: Email already registered, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /v1/auth/login:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  parent: { $ref: '#/components/schemas/Parent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/children:
+    get:
+      responses:
+        '200': { description: Children of the caller's family, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Child' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, birthYear]
+              properties:
+                displayName: { type: string }
+                birthYear: { type: integer, description: 'Child must be 0-17 years old' }
+      responses:
+        '201': { description: Created (with default v1 policy for the age band), content: { application/json: { schema: { $ref: '#/components/schemas/Child' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/children/{id}/policy:
+    parameters: [{ $ref: '#/components/parameters/ChildId' }]
+    get:
+      responses:
+        '200': { description: Current policy, content: { application/json: { schema: { $ref: '#/components/schemas/Policy' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      description: Replaces the policy. `childId`, `version`, `updatedAt` are ignored if sent. Version is incremented and `policy_update` is pushed to the child's devices.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PolicyInput' } } }
+      responses:
+        '200': { description: New policy, content: { application/json: { schema: { $ref: '#/components/schemas/Policy' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/children/{id}/lock:
+    parameters: [{ $ref: '#/components/parameters/ChildId' }]
+    post:
+      description: Sends `lock_now` and sets `paused=true` (+`pausedUntil`) in a new policy version.
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { until: { type: string, format: date-time } } } } }
+      responses:
+        '204': { description: Locked }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/children/{id}/unlock:
+    parameters: [{ $ref: '#/components/parameters/ChildId' }]
+    post:
+      description: Sends `unlock` and sets `paused=false` in a new policy version.
+      responses:
+        '204': { description: Unlocked }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/children/{id}/pairing-code:
+    parameters: [{ $ref: '#/components/parameters/ChildId' }]
+    post:
+      description: 8-character single-use code, valid 15 minutes.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string, pattern: '^[A-HJ-NP-Z2-9]{8}$' }
+                  expiresAt: { type: string, format: date-time }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/children/{id}/devices:
+    parameters: [{ $ref: '#/components/parameters/ChildId' }]
+    get:
+      responses:
+        '200': { description: Devices, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Device' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/children/{id}/activity:
+    parameters:
+      - { $ref: '#/components/parameters/ChildId' }
+      - { name: from, in: query, schema: { type: string, format: date-time }, description: 'Default: to - 24h' }
+      - { name: to, in: query, schema: { type: string, format: date-time }, description: 'Default: now' }
+    get:
+      responses:
+        '200':
+          description: Activity in range (max 10000 items)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  appUsage: { type: array, items: { $ref: '#/components/schemas/ActivityItem' } }
+                  webVisits: { type: array, items: { $ref: '#/components/schemas/ActivityItem' } }
+                  locations: { type: array, items: { $ref: '#/components/schemas/ActivityItem' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/alerts:
+    get:
+      parameters: [{ name: unread, in: query, schema: { type: string, enum: ['true', 'false'] } }]
+      responses:
+        '200': { description: Alerts (newest first, max 500), content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Alert' } } } } }
+  /v1/alerts/{id}/read:
+    post:
+      description: Extension (not in contract) - mark an alert as read.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Marked read }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/requests:
+    get:
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [pending, approved, denied] } }]
+      responses:
+        '200': { description: Requests, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Request' } } } } }
+  /v1/requests/{id}/answer:
+    post:
+      description: |
+        Approve/deny. On approve: `more_time` adds minutes (body.minutes, else the requested minutes) to `bonusMinutesToday`;
+        `unblock_app` adds an `allow` AppRule for the target; `unblock_site` adds the domain to `allowDomains`.
+        A new policy version is pushed, then `request_answer` is sent to the requesting device.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved]
+              properties:
+                approved: { type: boolean }
+                minutes: { type: integer, minimum: 1, maximum: 1440 }
+      responses:
+        '200': { description: Answered request, content: { application/json: { schema: { $ref: '#/components/schemas/Request' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Already answered, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /v1/devices/pair:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, platform, model, osVersion, agentVersion]
+              properties:
+                code: { type: string, description: Case-insensitive; spaces/dashes ignored }
+                platform: { $ref: '#/components/schemas/Platform' }
+                model: { type: string }
+                osVersion: { type: string }
+                agentVersion: { type: string }
+      responses:
+        '201':
+          description: Paired. Store deviceToken securely; it is shown only once.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deviceId: { type: string, format: uuid }
+                  deviceToken: { type: string }
+                  childId: { type: string, format: uuid }
+                  childDisplayName: { type: string, description: 'Extension: for the on-device disclosure screen' }
+                  policy: { $ref: '#/components/schemas/Policy' }
+        '400': { description: Invalid, expired or used code, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /v1/devices/events:
+    post:
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Event' } }
+      responses:
+        '200':
+          description: |
+            `accepted` counts valid events (duplicates by id are accepted idempotently). Invalid events are skipped and listed in `rejected`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: integer }
+                  rejected: { type: array, items: { type: object, properties: { index: { type: integer }, error: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/devices/policy:
+    get:
+      security: [{ deviceToken: [] }]
+      responses:
+        '200': { description: Current policy, content: { application/json: { schema: { $ref: '#/components/schemas/Policy' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    parentJwt: { type: http, scheme: bearer, bearerFormat: JWT }
+    deviceToken: { type: http, scheme: bearer, description: Opaque device token }
+  parameters:
+    ChildId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Unauthorized: { description: Missing/invalid token, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NotFound: { description: Not found (also returned for other families' resources), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        details: {}
+    Platform: { type: string, enum: [android, fire, ios, windows] }
+    Family:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string }, createdAt: { type: string, format: date-time } }
+    Parent:
+      type: object
+      properties: { id: { type: string, format: uuid }, familyId: { type: string, format: uuid }, email: { type: string }, displayName: { type: string } }
+    Child:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        familyId: { type: string, format: uuid }
+        displayName: { type: string }
+        birthYear: { type: integer }
+        ageBand: { type: string, enum: [under8, 8to12, 13to17] }
+    Device:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        childId: { type: string, format: uuid }
+        platform: { $ref: '#/components/schemas/Platform' }
+        model: { type: string }
+        osVersion: { type: string }
+        agentVersion: { type: string }
+        lastSeenAt: { type: [string, 'null'], format: date-time }
+        online: { type: boolean, description: 'Connected via WS, or seen in the last 2 minutes' }
+        appliedPolicyVersion: { type: integer }
+        tamperState: { type: string, enum: [ok, warning, compromised] }
+    Schedule:
+      type: object
+      required: [id, name, days, start, end, mode]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        days: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+        start: { type: string, pattern: '^\d{2}:\d{2}$' }
+        end: { type: string, pattern: '^\d{2}:\d{2}$' }
+        mode: { type: string, enum: [block_all, allow_list_only] }
+    AppRule:
+      type: object
+      required: [appId, platform, action]
+      properties:
+        appId: { type: string }
+        platform: { $ref: '#/components/schemas/Platform' }
+        action: { type: string, enum: [allow, block, limit] }
+        dailyLimitMinutes: { type: integer }
+        requiresApproval: { type: boolean }
+    WebCategory: { type: string, enum: [adult, gambling, violence, drugs, weapons, social_media, gaming, streaming, dating, proxy_vpn, malware, chat] }
+    WebPolicy:
+      type: object
+      properties:
+        blockedCategories: { type: array, items: { $ref: '#/components/schemas/WebCategory' } }
+        allowDomains: { type: array, items: { type: string } }
+        blockDomains: { type: array, items: { type: string } }
+        safeSearch: { type: boolean }
+        youtubeRestricted: { type: boolean }
+        blockVpnAndProxyApps: { type: boolean }
+    Geofence:
+      type: object
+      required: [id, name, lat, lng, radiusMeters, notifyOn]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        radiusMeters: { type: number }
+        notifyOn: { type: array, items: { type: string, enum: [enter, exit] } }
+    PolicyInput:
+      type: object
+      properties:
+        paused: { type: boolean, default: false }
+        pausedUntil: { type: [string, 'null'], format: date-time }
+        dailyBudgetMinutes: { type: [integer, 'null'] }
+        schedules: { type: array, items: { $ref: '#/components/schemas/Schedule' } }
+        appRules: { type: array, items: { $ref: '#/components/schemas/AppRule' } }
+        web: { $ref: '#/components/schemas/WebPolicy' }
+        location:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            geofences: { type: array, items: { $ref: '#/components/schemas/Geofence' } }
+        bonusMinutesToday: { type: integer, description: 'Optional; omitted keeps the current value' }
+    Policy:
+      allOf:
+        - $ref: '#/components/schemas/PolicyInput'
+        - type: object
+          required: [childId, version, updatedAt, paused, schedules, appRules, web, location, bonusMinutesToday]
+          properties:
+            childId: { type: string, format: uuid }
+            version: { type: integer }
+            updatedAt: { type: string, format: date-time }
+    Alert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        childId: { type: string, format: uuid }
+        deviceId: { type: [string, 'null'], format: uuid }
+        type: { type: string, enum: [tamper, device_offline, app_installed, geofence, request, web_blocked_adult] }
+        severity: { type: string, enum: [info, warning, critical] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+    Request:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        childId: { type: string, format: uuid }
+        deviceId: { type: [string, 'null'], format: uuid }
+        kind: { type: string, enum: [more_time, unblock_app, unblock_site] }
+        target: { type: string }
+        minutes: { type: integer }
+        message: { type: string }
+        status: { type: string, enum: [pending, approved, denied] }
+        approvedMinutes: { type: integer }
+        createdAt: { type: string, format: date-time }
+        answeredAt: { type: string, format: date-time }
+    ActivityItem:
+      type: object
+      description: Event data fields flattened with id, deviceId, occurredAt
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: string, format: uuid }
+        occurredAt: { type: string, format: date-time }
+      additionalProperties: true
+    Event:
+      type: object
+      required: [id, type, occurredAt, data]
+      properties:
+        id: { type: string, format: uuid, description: Client-generated; used for idempotency }
+        deviceId: { type: string, format: uuid, description: Ignored; the authenticated device is used }
+        type: { type: string, enum: [heartbeat, app_usage, app_installed, web_visit, location, geofence, tamper, policy_applied, request] }
+        occurredAt: { type: string, format: date-time }
+        data: { type: object, description: 'Shape depends on type; see CONTRACT.md. web_visit.domain must be a bare domain.' }
+    Command:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [policy_update, lock_now, unlock, locate_now, request_answer] }
+        issuedAt: { type: string, format: date-time }
+        data: { type: object }
