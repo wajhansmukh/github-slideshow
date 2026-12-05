@@ -11,7 +11,7 @@
     <string name="notif_minutes_left">%1$d minutes of screen time left today</string>
     <string name="notif_request_approved">Your parent approved your request</string>
     <string name="notif_request_denied">Your parent said no to your request</string>
-    <string name="notif_unpaired">This device is no longer managed by KinGuard</string>
+    <string name="notif_unpaired">Monitoring has been removed from this device by your parent. You can now uninstall KinGuard.</string>
 
     <!-- Disclosure (shown before pairing and before every sensitive permission) -->
     <string name="disclosure_title">This device will be supervised by your family</string>

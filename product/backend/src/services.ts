@@ -23,6 +23,7 @@ export function mapChild(r: any) {
   return {
     id: r.id, familyId: r.family_id, displayName: r.display_name, birthYear: r.birth_year,
     ageBand: ageBandFor(r.birth_year), timeZone: r.time_zone ?? DEFAULT_TIME_ZONE,
+    parentalConsent: r.parental_consent ?? null,
   };
 }
 export function mapParent(r: any) {
@@ -44,7 +45,8 @@ export function mapRequest(r: any) {
     eventId: r.event_id ?? undefined,
     status: r.status,
     answeredMinutes: r.approved_minutes ?? undefined, // v1.1 name
-    approvedMinutes: r.approved_minutes ?? undefined, // v1.0 name, kept for compatibility
+    /** @deprecated v1.4: use answeredMinutes; removed in the next release. */
+    approvedMinutes: r.approved_minutes ?? undefined,
     createdAt: iso(r.created_at), answeredAt: iso(r.answered_at) ?? undefined,
   };
 }

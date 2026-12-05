@@ -76,6 +76,7 @@ public sealed class SessionEnforcer : BackgroundService
 
     private void Enforce()
     {
+        if (_core.Released) return;
         var status = _core.Evaluate();
         var lockedReason = _safeMode.InSafeMode ? LockReason.ManualLock : status.LockReason; // Safe Mode: children get no session at all
         var children = _sessions.ActiveChildSessions().ToList();
@@ -179,6 +180,7 @@ public sealed class SessionEnforcer : BackgroundService
 
     private void EnsureTrays()
     {
+        if (_core.Released) return;
         foreach (var s in _sessions.Sessions().Where(x => x.IsActive))
         {
             if (_ipc.HasClient(s.SessionId)) { _trayRelaunches.TryRemove(s.SessionId, out _); continue; }

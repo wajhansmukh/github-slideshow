@@ -7,8 +7,10 @@ namespace KinGuard.Core.Contract;
 public sealed record PairRequest(string Code, string Platform, string Model, string OsVersion, string AgentVersion);
 
 /// <param name="ChildDisplayName">v1.1.</param>
-/// <param name="TimeZone">Optional extension carrying v1.1 Child.timeZone (IANA). Not yet sent by the backend; see CONTRACT-NOTES.md.</param>
-public sealed record PairResponse(string DeviceId, string DeviceToken, string ChildId, Policy Policy, string? ChildDisplayName = null, string? TimeZone = null);
+/// <param name="ChildTimeZone">v1.3: Child.timeZone (IANA).</param>
+/// <param name="TimeZone">Legacy alias accepted for robustness; prefer <paramref name="ChildTimeZone"/>.</param>
+public sealed record PairResponse(string DeviceId, string DeviceToken, string ChildId, Policy Policy, string? ChildDisplayName = null,
+    string? ChildTimeZone = null, string? TimeZone = null);
 
 public sealed record EventsBatch(IReadOnlyList<Event> Events);
 

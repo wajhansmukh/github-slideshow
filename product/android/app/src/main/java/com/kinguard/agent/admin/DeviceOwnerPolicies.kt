@@ -91,6 +91,7 @@ object DeviceOwnerPolicies {
         val want = policy?.appRules.orEmpty()
             .filter { it.action == AppAction.BLOCK || it.requiresApproval == true }
             .map { it.appId }
+            .filter { it != com.kinguard.core.policy.PolicyEngine.WILDCARD } // "*" is enforced by the overlay
             .filter { it !in granted && it !in alwaysAllowed && it != ctx.packageName }
             .toSet()
         if (want == lastSuspended) return
@@ -105,19 +106,44 @@ object DeviceOwnerPolicies {
         }.onFailure { Log.w(TAG, "suspend sync failed", it) }
     }
 
-    /** Parent removed the device: give the phone back as a normal, unmanaged device. */
-    fun release(ctx: Context) {
-        if (!isOwner(ctx)) return
+    /**
+     * Step 1 of the v1.3 `release`: undo every restriction while still Device Owner
+     * (unsuspend apps, clear user restrictions, allow uninstall, stop always-on VPN, re-allow
+     * manual time). Also drops plain device-admin so the app can be uninstalled normally.
+     */
+    fun undoRestrictions(ctx: Context) {
+        val dpm = ctx.systemService<DevicePolicyManager>()
+        val admin = KinDeviceAdminReceiver.component(ctx)
+        if (isOwner(ctx)) {
+            fun step(name: String, block: () -> Unit) = runCatching(block).onFailure { Log.w(TAG, "release $name failed", it) }
+            step("unsuspend") { if (lastSuspended.isNotEmpty()) dpm.setPackagesSuspended(admin, lastSuspended.toTypedArray(), false) }
+            RESTRICTIONS.forEach { r -> step(r) { dpm.clearUserRestriction(admin, r) } }
+            step("uninstallBlocked") { dpm.setUninstallBlocked(admin, ctx.packageName, false) }
+            step("alwaysOnVpn") { dpm.setAlwaysOnVpnPackage(admin, null, false) }
+            step("autoTime") {
+                if (Build.VERSION.SDK_INT >= 30) dpm.setAutoTimeEnabled(admin, false)
+                else @Suppress("DEPRECATION") dpm.setAutoTimeRequired(admin, false)
+            }
+            step("lockScreenInfo") { dpm.setDeviceOwnerLockScreenInfo(admin, null) }
+        }
+        lastSuspended = emptySet()
+    }
+
+    /** Step 2 (last): give up Device Owner / device admin. After this the app is an ordinary app. */
+    fun clearOwner(ctx: Context) {
         val dpm = ctx.systemService<DevicePolicyManager>()
         val admin = KinDeviceAdminReceiver.component(ctx)
         runCatching {
-            if (lastSuspended.isNotEmpty()) dpm.setPackagesSuspended(admin, lastSuspended.toTypedArray(), false)
-            RESTRICTIONS.forEach { dpm.clearUserRestriction(admin, it) }
-            dpm.setUninstallBlocked(admin, ctx.packageName, false)
-            dpm.setAlwaysOnVpnPackage(admin, null, false)
-            @Suppress("DEPRECATION") dpm.clearDeviceOwnerApp(ctx.packageName)
-        }.onFailure { Log.w(TAG, "release failed", it) }
-        lastSuspended = emptySet()
+            @Suppress("DEPRECATION")
+            if (isOwner(ctx)) dpm.clearDeviceOwnerApp(ctx.packageName)
+            else if (dpm.isAdminActive(admin)) dpm.removeActiveAdmin(admin)
+        }.onFailure { Log.w(TAG, "clearOwner failed", it) }
+    }
+
+    /** Full release (used on 401 / revoked token and by the `release` command). */
+    fun release(ctx: Context) {
+        undoRestrictions(ctx)
+        clearOwner(ctx)
     }
 
     private fun pkgInstalled(ctx: Context, pkg: String) =

@@ -21,12 +21,13 @@ export const ScheduleSchema = z.object({
 });
 
 export const AppRuleSchema = z.object({
-  appId: z.string().min(1).max(255),
+  // v1.4: "*" = catch-all for apps not covered by a specific rule (must be action "block").
+  appId: z.string().min(1).max(255).refine((id) => id === '*' || !id.includes('*'), 'wildcards other than a bare "*" are not supported'),
   platform: z.enum(PLATFORMS),
   action: z.enum(['allow', 'block', 'limit']),
   dailyLimitMinutes: z.number().int().min(0).max(1440).optional(),
   requiresApproval: z.boolean().optional(),
-});
+}).refine((r) => r.appId !== '*' || r.action === 'block', { message: 'appId "*" is only valid with action "block"', path: ['action'] });
 
 const domain = z.string().min(1).max(253).regex(/^[a-z0-9.*-]+$/i, 'invalid domain');
 
@@ -54,7 +55,14 @@ export const PolicyInputSchema = z.object({
   pausedUntil: isoDate.nullish(),
   dailyBudgetMinutes: z.number().int().min(0).max(1440).nullish(),
   schedules: z.array(ScheduleSchema).max(50).default([]),
-  appRules: z.array(AppRuleSchema).max(1000).default([]),
+  appRules: z
+    .array(AppRuleSchema)
+    .max(1000)
+    .default([])
+    .refine((rules) => {
+      const wild = rules.filter((r) => r.appId === '*').map((r) => r.platform);
+      return new Set(wild).size === wild.length;
+    }, 'at most one "*" rule per platform'),
   web: WebPolicySchema.default({
     blockedCategories: [], allowDomains: [], blockDomains: [],
     safeSearch: true, youtubeRestricted: false, blockVpnAndProxyApps: false,
@@ -75,11 +83,20 @@ export interface Policy extends PolicyBody {
   timeZone: string; // v1.3: copied from Child.timeZone
 }
 
+export const ParentalConsentSchema = z.object({
+  given: z.literal(true),
+  method: z.string().trim().min(1).max(100),
+  version: z.string().trim().min(1).max(50),
+  at: isoDate,
+});
+export type ParentalConsent = z.infer<typeof ParentalConsentSchema>;
+
 export const RegisterSchema = z.object({
   email: z.email().max(254),
   password: z.string().min(8).max(200),
   displayName: z.string().trim().min(1).max(100),
   familyName: z.string().trim().min(1).max(100),
+  parentalConsent: ParentalConsentSchema.optional(),
 });
 export const LoginSchema = z.object({ email: z.string().max(254), password: z.string().max(200) });
 
@@ -91,6 +108,7 @@ export const CreateChildSchema = z.object({
     .int()
     .refine((y) => y <= thisYear() && y >= thisYear() - 18, 'child must be 0-17 years old'),
   timeZone: z.string().min(1).max(64).refine((tz) => isValidTimeZone(tz), 'unknown IANA time zone').optional(),
+  parentalConsent: ParentalConsentSchema.optional(),
 });
 
 const timeZone = z.string().min(1).max(64).refine((tz) => isValidTimeZone(tz), 'unknown IANA time zone');

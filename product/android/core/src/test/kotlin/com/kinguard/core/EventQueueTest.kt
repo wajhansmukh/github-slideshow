@@ -88,6 +88,16 @@ class EventQueueTest {
         assertEquals(Instant.EPOCH, q.readyAt())
     }
 
+    @Test fun `clear empties queue and storage`() {
+        val store = InMemoryEventStore()
+        val q = EventQueue(store, FakeTime())
+        q.enqueue(tamper()); q.enqueue(usage("a", 1)); q.nextBatch()
+        q.clear()
+        assertEquals(0, q.size)
+        assertTrue(store.saved.isEmpty())
+        assertTrue(q.nextBatch().isEmpty())
+    }
+
     @Test fun `reject drops permanently`() {
         val q = EventQueue(InMemoryEventStore(), FakeTime())
         q.enqueue(usage("a", 1))

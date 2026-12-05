@@ -84,6 +84,7 @@ class Agent(private val g: AppGraph) {
             Effect.Reevaluate -> g.enforcer.evaluate()
             Effect.RequestLocation -> g.flavor.location.locateNow()
             is Effect.RequestAnswered -> Notifications.requestAnswered(g.context, e.approved)
+            Effect.Release -> releaseDevice()
             is Effect.Log -> Log.i(TAG, e.message)
         }
     }
@@ -132,22 +133,43 @@ class Agent(private val g: AppGraph) {
     }
 
     /**
-     * 401 / WS close 4001: the parent removed this device or the token was revoked. The server is
-     * the source of truth, so the agent stops enforcing and tells the child (it never silently
-     * keeps restricting an unmanaged device). Device Owner, if set, is released too.
+     * v1.3 `release` (parent removed the device in the parent app; already acked). Order:
+     * clear restrictions + always-on VPN, stop enforcement and the service, tell the child,
+     * and only then give up Device Owner (clearDeviceOwnerApp).
+     */
+    fun releaseDevice() {
+        Log.i(TAG, "release command: removing monitoring")
+        // Let the ack frame flush before the socket closes (OkHttp close() is graceful).
+        DeviceOwnerPolicies.undoRestrictions(g.context)
+        teardown()
+        Notifications.monitoringRemoved(g.context)
+        DeviceOwnerPolicies.clearOwner(g.context)
+    }
+
+    /**
+     * 401 / WS close 4001: token revoked (device removed while offline, or invalid). Same
+     * outcome as `release`: the server is the source of truth, so the agent never keeps
+     * restricting a device that is no longer managed.
      */
     fun onUnauthorized() {
         if (!g.prefs.isPaired) return
-        Log.w(TAG, "device token rejected: unpairing")
+        Log.w(TAG, "device token rejected: releasing")
+        DeviceOwnerPolicies.undoRestrictions(g.context)
+        teardown()
+        Notifications.monitoringRemoved(g.context)
+        DeviceOwnerPolicies.clearOwner(g.context)
+    }
+
+    private fun teardown() {
         g.vault.deviceToken = null
         g.prefs.clearPairing()
+        g.prefs.disclosureAccepted = false
         g.stateRepo.clear()
+        g.queue.clear()
         g.socket.stop()
         g.uploader.stop()
         DnsVpnService.stop(g.context)
-        DeviceOwnerPolicies.release(g.context)
-        g.enforcer.evaluate()
-        Notifications.unpaired(g.context)
+        g.enforcer.evaluate() // no pairing -> overlay hidden
         g.context.stopService(AgentService.intent(g.context))
     }
 

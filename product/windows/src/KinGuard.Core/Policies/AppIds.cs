@@ -39,7 +39,8 @@ public static class AppIds
         "runtimebroker", "applicationframehost", "shellexperiencehost", "startmenuexperiencehost", "searchhost",
         "searchapp", "searchui", "textinputhost", "conhost", "dllhost", "audiodg", "securityhealthsystray",
         "securityhealthservice", "smartscreen", "systemsettings", "consent", "werfault", "wudfhost", "spoolsv",
-        "kinguard.service", "kinguard.tray", "kinguard.watchdog",
+        "kinguard.service", "kinguard.tray", "kinguard.watchdog", "backgroundtaskhost", "msedgewebview2", "widgets", "widgetservice",
+        "phoneexperiencehost", "useroobebroker", "credentialuibroker", "pickerhost", "filecoauth",
     };
 
     public static bool IsSystemCritical(string? appIdOrPath) => SystemCritical.Contains(Normalize(appIdOrPath));

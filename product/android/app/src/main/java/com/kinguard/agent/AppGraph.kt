@@ -20,7 +20,6 @@ import com.kinguard.core.policy.PolicyEngine
 import com.kinguard.core.queue.EventQueue
 import com.kinguard.core.util.TimeSource
 import com.kinguard.core.tamper.TamperMonitor
-import com.kinguard.core.web.NoCategories
 import com.kinguard.core.web.VisitReporter
 import com.kinguard.core.web.WebFilter
 import com.kinguard.core.web.WebFilterConfig
@@ -64,12 +63,15 @@ class AppGraph(val context: Context) {
             platform = platform,
             alwaysAllowedApps = systemApps.alwaysAllowed(),
             uncountedApps = systemApps.uncounted(),
+            wildcardExemptApps = systemApps.wildcardExempt(),
         ),
     )
 
-    // Category lookup: pluggable. Ships empty until the category list download exists (see README).
+    // Category lookup: pluggable. Reads assets/categories.kgcb if the build packed one
+    // (tools/build_categories.py, UT1 lists); otherwise no categories.
+    val categories = AssetCategoryLookup(context, scope)
     val webFilter = WebFilter(
-        NoCategories,
+        categories,
         WebFilterConfig(alwaysAllowDomains = WebFilterConfig().alwaysAllowDomains + BuildConfig.API_BASE_URL.toHttpUrl().host),
     )
     val dnsEngine = DnsFilterEngine(webFilter)

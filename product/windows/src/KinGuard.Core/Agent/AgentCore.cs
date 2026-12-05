@@ -43,6 +43,8 @@ public sealed class AgentCore
 
     /// <summary>Raised after anything that can change enforcement (policy, lock, grants). Handlers must not block.</summary>
     public event Action? EnforcementChanged;
+    /// <summary>v1.3 release command received (already acked by the caller). The platform layer must undo all restrictions and uninstall.</summary>
+    public event Action? ReleaseRequested;
     /// <summary>Raised when an event should be uploaded promptly (tamper, request, policy_applied).</summary>
     public event Action? UrgentEventQueued;
 
@@ -98,6 +100,9 @@ public sealed class AgentCore
     }
 
     public bool IsPaired { get { lock (_gate) return _state.IsPaired; } }
+
+    /// <summary>True after a release command: nothing is enforced any more.</summary>
+    public bool Released { get; private set; }
     public string? DeviceId { get { lock (_gate) return _state.DeviceId; } }
 
     // ---------------------------------------------------------------- pairing
@@ -109,7 +114,7 @@ public sealed class AgentCore
             _state.DeviceId = pair.DeviceId;
             _state.ChildId = pair.ChildId;
             _state.ChildDisplayName = pair.ChildDisplayName;
-            _state.ChildTimeZone = pair.TimeZone ?? pair.Policy.TimeZone;
+            _state.ChildTimeZone = pair.ChildTimeZone ?? pair.TimeZone ?? pair.Policy.TimeZone;
             _state.Policy = pair.Policy;
             _state.Overrides = new AgentOverrides();
             Enqueue(DeviceEvents.PolicyApplied(pair.DeviceId, Now, pair.Policy.Version), urgent: false);
@@ -199,6 +204,13 @@ public sealed class AgentCore
                     if (ans is not null) changed = ApplyRequestAnswerLocked(ans, now);
                     break;
 
+                case CommandTypes.Release:
+                    _state.Policy = PolicyModel.Empty with { Version = _state.Policy.Version };
+                    _state.Overrides = new AgentOverrides();
+                    Released = true;
+                    changed = true;
+                    break;
+
                 case CommandTypes.LocateNow:
                     // Windows desktops have no reliable location source; we ack and send nothing (see CONTRACT-NOTES.md).
                     break;
@@ -207,6 +219,7 @@ public sealed class AgentCore
         }
         if (changed) EnforcementChanged?.Invoke();
         RaiseUrgentIfPending();
+        if (cmd.Type == CommandTypes.Release) ReleaseRequested?.Invoke();
         return new CommandResult(ack, changed);
     }
 
@@ -268,13 +281,12 @@ public sealed class AgentCore
     }
 
     /// <summary>
-    /// The backend's requestId is its own UUID, not our event id, so: try requestId, then the optional eventId
-    /// extension, then fall back to the oldest pending request whose kind fits the answer (minutes ⇒ more_time first).
+    /// The backend's requestId is its own UUID, not our event id, so: try eventId (v1.3), then requestId, then fall back to the oldest pending request whose kind fits the answer (minutes ⇒ more_time first).
     /// </summary>
     private PendingRequest? ResolvePendingLocked(RequestAnswerData ans)
     {
         var pr = _state.Overrides.PendingRequests;
-        foreach (var key in new[] { ans.RequestId, ans.EventId })
+        foreach (var key in new[] { ans.EventId, ans.RequestId })
             if (key is not null && pr.Remove(key, out var direct)) return direct;
         if (pr.Count == 0) return null;
         var ordered = pr.OrderBy(kv => kv.Value.CreatedAt).ToList();

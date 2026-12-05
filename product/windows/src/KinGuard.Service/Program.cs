@@ -82,6 +82,7 @@ public static class Program
         builder.Services.AddSingleton<SafeModeGuard>();
         builder.Services.AddSingleton<IpcServer>();
         builder.Services.AddSingleton<SessionEnforcer>();
+        builder.Services.AddSingleton<ReleaseHandler>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<IpcServer>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<SessionEnforcer>());
         builder.Services.AddHostedService<ProcessEnforcer>();
@@ -94,6 +95,7 @@ public static class Program
         var host = builder.Build();
         Core = host.Services.GetRequiredService<AgentCore>();
         KinGuardServiceLifetime.Enforcer = host.Services.GetRequiredService<SessionEnforcer>();
+        host.Services.GetRequiredService<ReleaseHandler>(); // subscribes to AgentCore.ReleaseRequested
         await host.RunAsync();
         return 0;
     }

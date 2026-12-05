@@ -24,6 +24,18 @@ class SystemApps(private val ctx: Context) {
     /** Window changes from these do not change "the app in front" (shade, keyboard, system dialogs). */
     fun ignoredForForeground(): Set<String> = inputMethods() + SYSTEM_UI + "android"
 
+    /**
+     * Exempt from the v1.4 wildcard rule "*": Settings (emergency info, accessibility, Wi-Fi),
+     * contacts/phone UI, plus everything in [uncounted] and [alwaysAllowed]. Preinstalled
+     * consumer apps (browser, video, store) are NOT exempt: the parent approves them.
+     */
+    fun wildcardExempt(): Set<String> = buildSet {
+        addAll(uncounted())
+        addAll(alwaysAllowed())
+        addAll(listOf("com.android.settings", "com.android.contacts", "com.android.emergency", "com.android.cellbroadcastreceiver"))
+        pm.resolveActivity(Intent(android.provider.Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName?.let(::add)
+    }
+
     fun launchers(): Set<String> = pm.queryIntentActivities(
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY,
     ).mapNotNull { it.activityInfo?.packageName }.toSet()

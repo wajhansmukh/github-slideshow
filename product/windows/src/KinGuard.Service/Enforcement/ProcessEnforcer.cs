@@ -32,6 +32,13 @@ public sealed class ProcessEnforcer : BackgroundService
     private readonly ConcurrentDictionary<string, DateTimeOffset> _vpnReported = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _notified = new(StringComparer.OrdinalIgnoreCase);
     private ManagementEventWatcher? _watcher;
+    private readonly ConcurrentDictionary<string, byte> _seenNewApps = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string? FileDescription(string path)
+    {
+        try { return File.Exists(path) ? FileVersionInfo.GetVersionInfo(path).FileDescription : null; }
+        catch { return null; }
+    }
 
     public ProcessEnforcer(AgentCore core, SessionManager sessions, IpcServer ipc, ILogger<ProcessEnforcer> log)
     {
@@ -98,13 +105,17 @@ public sealed class ProcessEnforcer : BackgroundService
 
     private void Inspect(int pid, int sessionId, string name)
     {
-        if (sessionId == 0 || !_sessions.IsChildSession(sessionId)) return;
+        if (_core.Released || sessionId == 0 || !_sessions.IsChildSession(sessionId)) return;
         var path = Win32.ProcessImagePath(pid) ?? name;
         var decision = _core.EvaluateApp(path);
         // DeviceLocked processes are left to the session lock (disconnect keeps apps alive so no work is lost).
         if (decision.Allowed || decision.Verdict == AppVerdict.DeviceLocked) return;
 
         Kill(pid, path);
+
+        // v1.4 wildcard: first sighting of an unapproved app → app_installed so the parent can approve it in the app.
+        if (decision.Detail == "wildcard" && _seenNewApps.TryAdd(decision.AppId, 0))
+            _core.RecordAppInstalled(decision.AppId, FileDescription(path) ?? decision.AppId);
 
         if (decision.Verdict == AppVerdict.VpnOrProxyClient)
         {
@@ -144,6 +155,7 @@ public sealed class ProcessEnforcer : BackgroundService
         {
             AppVerdict.Blocked => (Strings.ReasonAppBlocked, null, true),
             AppVerdict.LimitReached => (Strings.ReasonAppLimit, null, true),
+            AppVerdict.RequiresApproval when d.Detail == "wildcard" => (Strings.ReasonNewApp, null, true),
             AppVerdict.RequiresApproval => (Strings.ReasonApproval, null, true),
             AppVerdict.NotOnAllowList => (Strings.ReasonNotAllowList, d.Detail, true),
             AppVerdict.UnmanagedBrowser => (Strings.ReasonBrowser, null, true),

@@ -53,6 +53,9 @@ public static class Strings
     public const string ReasonNotAllowList = "reason_not_allow_list";
     public const string ReasonBrowser = "reason_browser";
     public const string ReasonVpn = "reason_vpn";
+    public const string ReleasedTitle = "released_title";
+    public const string ReleasedBody = "released_body";
+    public const string ReasonNewApp = "reason_new_app";
     public const string Disclosure1 = "disclosure_1";
     public const string Disclosure2 = "disclosure_2";
     public const string Disclosure3 = "disclosure_3";
@@ -108,6 +111,9 @@ public static class Strings
         [ReasonNotAllowList] = "Only approved apps during {0}",
         [ReasonBrowser] = "Please use Microsoft Edge, Chrome or Firefox",
         [ReasonVpn] = "VPN and proxy apps are not allowed",
+        [ReasonNewApp] = "New apps need your parent's approval",
+        [ReleasedTitle] = "Monitoring removed",
+        [ReleasedBody] = "Your parent removed KinGuard from this computer. Apps, websites and screen time are no longer monitored or limited.",
         [Disclosure1] = "Which apps you use and for how long (app names only).",
         [Disclosure2] = "Which websites you visit (website names only — never full addresses, searches or page content).",
         [Disclosure3] = "Screen-time limits, bedtime and school schedules set by your parent.",
@@ -162,6 +168,9 @@ public static class Strings
         [ReasonNotAllowList] = "التطبيقات المعتمدة فقط خلال {0}",
         [ReasonBrowser] = "يرجى استخدام Microsoft Edge أو Chrome أو Firefox",
         [ReasonVpn] = "تطبيقات VPN والبروكسي غير مسموح بها",
+        [ReasonNewApp] = "التطبيقات الجديدة تحتاج إلى موافقة والديك",
+        [ReleasedTitle] = "تمت إزالة المراقبة",
+        [ReleasedBody] = "أزال والداك KinGuard من هذا الكمبيوتر. لم تعد التطبيقات والمواقع ووقت الشاشة خاضعة للمراقبة أو القيود.",
         [Disclosure1] = "التطبيقات التي تستخدمها ومدة استخدامها (أسماء التطبيقات فقط).",
         [Disclosure2] = "المواقع التي تزورها (أسماء المواقع فقط — وليس العناوين الكاملة أو عمليات البحث أو محتوى الصفحات).",
         [Disclosure3] = "حدود وقت الشاشة ومواعيد النوم والمدرسة التي يحددها والداك.",

@@ -78,6 +78,19 @@ public static class ExecutableClassifier
     }
 
     /// <summary>
+    /// Binaries shipped with Windows (System32, SysWOW64, SystemApps, explorer.exe, …): only an administrator can write
+    /// under %WINDIR%, so a path there is trustworthy. Exempt from the v1.4 "*" wildcard so the shell keeps working.
+    /// Name-only ids fall back to <see cref="AppIds.IsSystemCritical"/>.
+    /// </summary>
+    public static bool IsWindowsComponent(string? exeOrPath)
+    {
+        var p = (exeOrPath ?? "").Replace('/', '\\').Trim('"');
+        if (p.Contains(":\\Windows\\", StringComparison.OrdinalIgnoreCase)) return true;
+        if (p.Contains("\\WindowsApps\\Microsoft.Windows", StringComparison.OrdinalIgnoreCase)) return true; // inbox Store apps (Photos, Calculator…)
+        return AppIds.IsSystemCritical(p);
+    }
+
+    /// <summary>
     /// Machine-wide install folders (writable only by admins) plus Chrome's per-user folder (HKLM Chrome policies
     /// still apply to per-user Chrome). Anything else — Downloads, Desktop, USB drives, %TEMP% — is treated as portable.
     /// </summary>

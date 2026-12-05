@@ -60,7 +60,11 @@ object Notifications {
     fun requestAnswered(ctx: Context, approved: Boolean) =
         post(ctx, ID_REQUEST, alert(ctx, ctx.getString(if (approved) R.string.notif_request_approved else R.string.notif_request_denied)))
 
-    fun unpaired(ctx: Context) = post(ctx, ID_UNPAIRED, alert(ctx, ctx.getString(R.string.notif_unpaired)))
+    /** Shown after release / revocation: monitoring is fully removed and the app can be uninstalled. */
+    fun monitoringRemoved(ctx: Context) {
+        NotificationManagerCompat.from(ctx).cancel(ID_STATUS)
+        post(ctx, ID_UNPAIRED, alert(ctx, ctx.getString(R.string.notif_unpaired)))
+    }
 
     private fun alert(ctx: Context, text: String) = NotificationCompat.Builder(ctx, CHANNEL_ALERTS)
         .setSmallIcon(R.drawable.ic_shield)

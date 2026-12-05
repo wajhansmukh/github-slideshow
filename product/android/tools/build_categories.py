@@ -23,6 +23,7 @@ import re
 import struct
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 
 # Contract category -> UT1 categories (UT1 has no direct "weapons" list).
@@ -120,8 +121,22 @@ def load_ut1(cat, source, from_dir):
                     if member.name.endswith("/domains") and member.isfile():
                         return tar.extractfile(member).read().decode("utf-8", "ignore").splitlines()
             return None
-        return fetch(MIRROR_RAW.format(cat=cat)).decode("utf-8", "ignore").splitlines()
-    except Exception as e:  # network blocked, 404 (e.g. adult is not in the mirror as a plain file)
+        try:
+            return fetch(MIRROR_RAW.format(cat=cat)).decode("utf-8", "ignore").splitlines()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+        # Large lists (adult) are split in the mirror: domains.0, domains.1, ...
+        lines, part = [], 0
+        while True:
+            try:
+                lines += fetch(MIRROR_RAW.format(cat=cat) + f".{part}").decode("utf-8", "ignore").splitlines()
+            except urllib.error.HTTPError as e:
+                if e.code == 404 and part > 0:
+                    return lines
+                raise
+            part += 1
+    except Exception as e:  # network blocked, 404
         print(f"  ! {cat}: {e}", file=sys.stderr)
         return None
 

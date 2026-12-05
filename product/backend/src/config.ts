@@ -9,6 +9,7 @@ export interface Config {
   offlineCheckIntervalMs: number;
   offlineThresholdMinutes: number;
   logLevel: string;
+  corsOrigins: string[];
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -26,5 +27,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     offlineCheckIntervalMs: Number(env.OFFLINE_CHECK_INTERVAL_MS ?? 60_000),
     offlineThresholdMinutes: Number(env.OFFLINE_THRESHOLD_MINUTES ?? 30),
     logLevel: env.LOG_LEVEL ?? 'info',
+    corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
   };
 }

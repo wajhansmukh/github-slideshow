@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ZodError } from 'zod';
 import rateLimit from '@fastify/rate-limit';
+import cors from '@fastify/cors';
 import { DEFAULT_TIME_ZONE } from './tz.js';
 import { Hub } from './hub.js';
 import { HttpError, notFound, unauthorized } from './errors.js';
@@ -29,6 +30,8 @@ export interface AppOptions {
   rateLimit?: { loginMax: number; pairMax: number; timeWindowMs: number } | false;
   /** How long DELETE /v1/devices/:id waits for the device to ack `release` (default 10 s). */
   releaseAckTimeoutMs?: number;
+  /** v1.4: allowed browser origins for CORS (exact match). Empty/undefined = CORS disabled. */
+  corsOrigins?: string[];
 }
 
 const PAIRING_TTL_MS = 15 * 60_000;
@@ -45,6 +48,16 @@ export async function buildApp(opts: AppOptions) {
   const expiresIn = opts.jwtExpiresIn ?? '7d';
 
   app.decorate('svc', svc);
+
+  const origins = (opts.corsOrigins ?? []).filter(Boolean);
+  if (origins.length) {
+    await app.register(cors, {
+      origin: origins.includes('*') ? true : origins,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Authorization', 'Content-Type'],
+      maxAge: 600,
+    });
+  }
 
   const rl = opts.rateLimit === undefined ? { loginMax: 10, pairMax: 20, timeWindowMs: 60_000 } : opts.rateLimit;
   await app.register(rateLimit, {
@@ -86,8 +99,8 @@ export async function buildApp(opts: AppOptions) {
       const res = await svc.tx(async (c) => {
         const fam = await c.query('INSERT INTO families (id, name) VALUES ($1,$2) RETURNING *', [randomUUID(), b.familyName]);
         const par = await c.query(
-          'INSERT INTO parents (id, family_id, email, display_name, password_hash) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-          [randomUUID(), fam.rows[0].id, b.email.toLowerCase(), b.displayName, hash],
+          'INSERT INTO parents (id, family_id, email, display_name, password_hash, parental_consent) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+          [randomUUID(), fam.rows[0].id, b.email.toLowerCase(), b.displayName, hash, b.parentalConsent ?? null],
         );
         return { family: mapFamily(fam.rows[0]), parent: mapParent(par.rows[0]) };
       });
@@ -116,12 +129,14 @@ export async function buildApp(opts: AppOptions) {
   });
 
   app.post('/v1/children', async (req, reply) => {
-    const { familyId } = requireParent(secret, req);
+    const { familyId, parentId } = requireParent(secret, req);
     const b = CreateChildSchema.parse(req.body);
+    // v1.4: per-child consent; falls back to the consent the parent gave at registration.
+    const consent = b.parentalConsent ?? (await pool.query('SELECT parental_consent FROM parents WHERE id = $1', [parentId])).rows[0]?.parental_consent ?? null;
     const child = await svc.tx(async (c) => {
       const r = await c.query(
-        'INSERT INTO children (id, family_id, display_name, birth_year, time_zone) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-        [randomUUID(), familyId, b.displayName, b.birthYear, b.timeZone ?? DEFAULT_TIME_ZONE],
+        'INSERT INTO children (id, family_id, display_name, birth_year, time_zone, parental_consent) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
+        [randomUUID(), familyId, b.displayName, b.birthYear, b.timeZone ?? DEFAULT_TIME_ZONE, consent],
       );
       await svc.createInitialPolicy(c, r.rows[0].id, ageBandFor(b.birthYear));
       return mapChild(r.rows[0]);

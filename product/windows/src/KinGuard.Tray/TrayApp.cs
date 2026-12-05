@@ -89,6 +89,14 @@ internal sealed class TrayApp : ApplicationContext
             case IpcTypes.Blocked when env.As<BlockedMessage>() is { } b:
                 ShowBlocked(b);
                 break;
+            case IpcTypes.Released:
+                // Parent removed KinGuard (v1.3 release). Tell the child plainly, then go away for good.
+                _icon.ShowBalloonTip(10000, UiText.T(Strings.ReleasedTitle), UiText.T(Strings.ReleasedBody), ToolTipIcon.Info);
+                using (var f = new BlockedForm(UiText.T(Strings.ReleasedTitle), UiText.T(Strings.ReleasedBody), null, canAsk: false))
+                    f.ShowDialog();
+                _icon.Visible = false;
+                ExitThread();
+                break;
             case IpcTypes.RequestAnswered when env.As<RequestAnsweredMessage>() is { } r:
                 _icon.ShowBalloonTip(8000, UiText.T(Strings.AppName),
                     r.Approved ? UiText.T(Strings.RequestApproved, r.Minutes ?? 0) : UiText.T(Strings.RequestDenied),

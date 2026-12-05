@@ -136,7 +136,7 @@ public sealed class PolicyEngine
         status ??= Evaluate(ctx);
         if (status.Locked) return new AppDecision(AppVerdict.DeviceLocked, exe, Detail: status.LockReason.ToString());
 
-        var rule = FindRule(ctx.Policy, id);
+        var rule = FindRule(ctx.Policy, appIdOrPath);
         var approved = ctx.Overrides.AppApprovals.Any(a => AppIds.Equal(a.AppId, id) && a.ExpiresAt > ctx.NowUtc);
         var explicitlyAllowed = rule is not null && string.Equals(rule.Action, AppActions.Allow, StringComparison.OrdinalIgnoreCase);
 
@@ -167,15 +167,16 @@ public sealed class PolicyEngine
 
         if (rule is null) return new AppDecision(AppVerdict.Allowed, exe);
 
+        var wildcard = rule.AppId.Trim() == AppActions.Wildcard;
         if (rule.RequiresApproval == true && !approved)
-            return new AppDecision(AppVerdict.RequiresApproval, exe);
+            return new AppDecision(AppVerdict.RequiresApproval, exe, Detail: wildcard ? "wildcard" : null);
 
         switch (rule.Action.ToLowerInvariant())
         {
             case AppActions.Block:
                 return approved
                     ? new AppDecision(AppVerdict.Allowed, exe, Detail: "approved")
-                    : new AppDecision(AppVerdict.Blocked, exe);
+                    : new AppDecision(AppVerdict.Blocked, exe, Detail: wildcard ? "wildcard" : null);
             case AppActions.Limit when rule.DailyLimitMinutes is { } limit:
                 var used = ctx.Usage.Date == ctx.Today ? ctx.Usage.AppMinutes(id) : 0;
                 var left = Math.Max(0, limit - used);
@@ -186,15 +187,24 @@ public sealed class PolicyEngine
         }
     }
 
-    /// <summary>Windows rules only (empty platform treated as "any"); the most restrictive match wins.</summary>
+    /// <summary>
+    /// Windows rules only (empty platform treated as "any"); the most restrictive specific match wins. If no specific rule
+    /// matches, the v1.4 wildcard rule (appId "*") applies — except to Windows' own binaries (anything under \Windows\)
+    /// and KinGuard/system-critical processes, which a wildcard must never break.
+    /// </summary>
     public static AppRule? FindRule(PolicyModel policy, string appIdOrPath)
     {
         var id = AppIds.Normalize(appIdOrPath);
-        return policy.AppRules
+        var windowsRules = policy.AppRules
             .Where(r => string.IsNullOrEmpty(r.Platform) || string.Equals(r.Platform, Platforms.Windows, StringComparison.OrdinalIgnoreCase))
-            .Where(r => AppIds.Normalize(r.AppId) == id)
+            .ToList();
+        var specific = windowsRules
+            .Where(r => r.AppId.Trim() != AppActions.Wildcard && AppIds.Normalize(r.AppId) == id)
             .OrderBy(r => Restrictiveness(r))
             .FirstOrDefault();
+        if (specific is not null) return specific;
+        if (ExecutableClassifier.IsWindowsComponent(appIdOrPath)) return null;
+        return windowsRules.Where(r => r.AppId.Trim() == AppActions.Wildcard).OrderBy(r => Restrictiveness(r)).FirstOrDefault();
     }
 
     private static int Restrictiveness(AppRule r) => r.Action.ToLowerInvariant() switch

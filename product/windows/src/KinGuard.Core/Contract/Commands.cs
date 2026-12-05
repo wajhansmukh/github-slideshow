@@ -9,6 +9,8 @@ public static class CommandTypes
     public const string Unlock = "unlock";
     public const string LocateNow = "locate_now";
     public const string RequestAnswer = "request_answer";
+    /// <summary>v1.3: parent removed the device — undo all restrictions, ack, uninstall.</summary>
+    public const string Release = "release";
 }
 
 /// <summary>Command { id, type, issuedAt, data } — server → device over the device WebSocket.</summary>
@@ -37,7 +39,7 @@ public sealed record PolicyUpdateData(Policy Policy);
 public sealed record LockNowData(DateTimeOffset? Until);
 
 /// <param name="RequestId">Server Request id (NOT our event id — backend generates a new UUID).</param>
-/// <param name="EventId">Optional extension: id of the originating request event, if the backend sends it. See CONTRACT-NOTES.md.</param>
+/// <param name="EventId">v1.3: id of the device "request" event that created the Request — the primary match key.</param>
 public sealed record RequestAnswerData(string RequestId, bool Approved, int? Minutes, string? EventId = null);
 
 /// <summary>

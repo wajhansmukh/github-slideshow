@@ -39,6 +39,8 @@ public static class IpcTypes
     public const string Blocked = "blocked";
     public const string Warning = "warning";
     public const string RequestAnswered = "request_answered";
+    /// <summary>v1.3 release: show "monitoring removed", remove nothing yourself, then exit.</summary>
+    public const string Released = "released";
 }
 
 public sealed record HelloMessage(int SessionId, string UserName, string TrayVersion);

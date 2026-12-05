@@ -11,6 +11,7 @@ const { app } = await buildApp({
   logger: { level: cfg.logLevel },
   offlineCheckIntervalMs: cfg.offlineCheckIntervalMs,
   offlineThresholdMinutes: cfg.offlineThresholdMinutes,
+  corsOrigins: cfg.corsOrigins,
 });
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => {

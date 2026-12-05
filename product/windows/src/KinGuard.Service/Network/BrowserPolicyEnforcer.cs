@@ -31,7 +31,7 @@ public sealed class BrowserPolicyEnforcer : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested)
+        while (!ct.IsCancellationRequested && !_core.Released)
         {
             try
             {

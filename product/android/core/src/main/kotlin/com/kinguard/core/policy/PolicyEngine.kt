@@ -64,6 +64,12 @@ data class EngineConfig(
     val alwaysAllowedApps: Set<String> = emptySet(),
     /** Not counted toward the budget but still subject to locks (e.g. the launcher, keyboard). */
     val uncountedApps: Set<String> = emptySet(),
+    /**
+     * Never matched by the v1.4 wildcard rule `appId:"*"`: core system components the device
+     * needs (launcher, system UI, keyboard, Settings for emergency/accessibility). Specific rules
+     * still apply to them. [alwaysAllowedApps] and [uncountedApps] are implicitly exempt too.
+     */
+    val wildcardExemptApps: Set<String> = emptySet(),
 )
 
 /** Result of evaluating schedules at an instant. */
@@ -78,8 +84,9 @@ data class ActiveSchedule(val schedule: Schedule, val endsAt: Instant)
  *  2. local lock (lock_now)        -> LOCKED
  *  3. policy paused/pausedUntil    -> PAUSED   (unless an `unlock` override exists for this version)
  *  4. block_all schedule           -> SCHEDULE_BLOCK_ALL
- *  5. app rule block               -> APP_BLOCKED      (unblock_app grant overrides)
- *  6. requiresApproval             -> NEEDS_APPROVAL   (unblock_app grant overrides)
+ *  5. requiresApproval             -> NEEDS_APPROVAL   (unblock_app grant overrides)
+ *  6. app rule block               -> APP_BLOCKED      (unblock_app grant overrides)
+ *     Rules: a specific appId wins; otherwise the v1.4 wildcard "*" (system essentials exempt).
  *  7. allow_list_only schedule     -> SCHEDULE_ALLOW_LIST unless rule=allow or grant
  *  8. per-app limit                -> APP_LIMIT_REACHED (more_time grant w/ target extends)
  *  9. rule=allow                   -> Allow, exempt from budget
@@ -119,11 +126,11 @@ class PolicyEngine(private val config: EngineConfig = EngineConfig()) {
         val grants = state.activeGrants(now)
         val unblockGrant = grants.firstOrNull { it.kind == RequestKind.UNBLOCK_APP && it.target == foregroundApp }
 
-        if (rule?.action == AppAction.BLOCK && unblockGrant == null) {
-            return Decision.Block(BlockReason.APP_BLOCKED, foregroundApp)
-        }
         if (rule?.requiresApproval == true && unblockGrant == null) {
             return Decision.Block(BlockReason.NEEDS_APPROVAL, foregroundApp)
+        }
+        if (rule?.action == AppAction.BLOCK && unblockGrant == null) {
+            return Decision.Block(BlockReason.APP_BLOCKED, foregroundApp)
         }
         active.firstOrNull { it.schedule.mode == ScheduleMode.ALLOW_LIST_ONLY }?.let { s ->
             if (rule?.action != AppAction.ALLOW && unblockGrant == null) {
@@ -203,8 +210,20 @@ class PolicyEngine(private val config: EngineConfig = EngineConfig()) {
         return out
     }
 
+    /**
+     * The rule governing [appId]: a specific rule always wins; otherwise the v1.4 wildcard
+     * `appId:"*"` (e.g. block + requiresApproval = "every other app needs approval"), unless
+     * the app is an exempt system component.
+     */
     fun ruleFor(policy: Policy, appId: String): AppRule? =
         policy.appRules.lastOrNull { it.appId == appId && appliesHere(it) }
+            ?: policy.appRules.lastOrNull { it.appId == WILDCARD && appliesHere(it) }
+                ?.takeIf { appId !in config.wildcardExemptApps && appId !in config.uncountedApps && appId !in config.alwaysAllowedApps }
+
+    companion object {
+        /** v1.4: AppRule.appId matching every app without a specific rule. */
+        const val WILDCARD = "*"
+    }
 
     private fun appliesHere(rule: AppRule): Boolean = when (config.platform) {
         Platform.ANDROID, Platform.FIRE -> rule.platform == Platform.ANDROID || rule.platform == Platform.FIRE

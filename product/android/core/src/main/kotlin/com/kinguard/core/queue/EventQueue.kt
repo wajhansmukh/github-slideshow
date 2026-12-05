@@ -82,6 +82,16 @@ class EventQueue(
         return batch
     }
 
+    /** Device released / unpaired: drop everything (nothing may be sent for an unmanaged device). */
+    @Synchronized
+    fun clear() {
+        events.clear()
+        inFlight.clear()
+        backoff.reset()
+        nextAttemptAt = Instant.EPOCH
+        persist()
+    }
+
     /** Server accepted the batch (HTTP 2xx from POST /v1/devices/events or WS write ok). */
     @Synchronized
     fun ack(batch: List<Event>) {

@@ -69,6 +69,7 @@ public sealed class DnsFilterWorker : BackgroundService
 
         while (!ct.IsCancellationRequested)
         {
+            if (_core.Released) break; // ReleaseHandler restores DNS
             try
             {
                 var drifted = _adapters.Enforce();

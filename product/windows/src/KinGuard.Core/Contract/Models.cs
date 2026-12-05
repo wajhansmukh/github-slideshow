@@ -36,6 +36,8 @@ public static class ScheduleModes
 
 public static class AppActions
 {
+    /// <summary>v1.4 wildcard appId.</summary>
+    public const string Wildcard = "*";
     public const string Allow = "allow";
     public const string Block = "block";
     public const string Limit = "limit";
@@ -115,10 +117,7 @@ public sealed record Policy
     public WebPolicy Web { get; init; } = new();
     public LocationPolicy Location { get; init; } = new();
     public int BonusMinutesToday { get; init; }
-    /// <summary>
-    /// Optional extension (not in CONTRACT v1.1): Child.timeZone echoed on the policy so devices learn it
-    /// without a parent-JWT call. Ignored when absent. See CONTRACT-NOTES.md.
-    /// </summary>
+    /// <summary>v1.3: copy of Child.timeZone (IANA, default "Asia/Dubai"). "Today" is evaluated in this zone.</summary>
     public string? TimeZone { get; init; }
 
     /// <summary>Policy used before pairing completes / when nothing is stored: nothing is restricted.</summary>
@@ -140,7 +139,7 @@ public sealed record Schedule
 
 public sealed record AppRule
 {
-    /// <summary>Package name, bundle id, or (on Windows) exe name such as "fortnite.exe".</summary>
+    /// <summary>Package name, bundle id, or (on Windows) exe name such as "fortnite.exe". v1.4: "*" = every app not covered by another rule.</summary>
     public string AppId { get; init; } = "";
     public string Platform { get; init; } = Platforms.Windows;
     public string Action { get; init; } = AppActions.Allow;

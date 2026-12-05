@@ -23,6 +23,7 @@ public sealed class Watchdog : BackgroundService
     private readonly ServiceConfig _config;
     private readonly ILogger<Watchdog> _log;
     private readonly bool _isWatchdogProcess;
+    private bool _missingReported;
 
     public Watchdog(ServiceConfig config, ILogger<Watchdog> log, bool isWatchdogProcess)
     {
@@ -44,19 +45,18 @@ public sealed class Watchdog : BackgroundService
 
     private void Check()
     {
+        if (ServiceConfig.Load().IsMaintenanceWindow) return; // re-read: uninstall/release set MaintenanceUntil before stopping
         using var sc = new ServiceController(_watched);
         ServiceControllerStatus status;
         try { status = sc.Status; }
         catch (InvalidOperationException)
         {
             // Service deleted. Only an admin can do that; record it (the main service will report it).
-            Record($"service '{_watched}' is missing (deleted?)");
+            if (!_missingReported) Record($"service '{_watched}' is missing (deleted?)");
+            _missingReported = true;
             return;
         }
         if (status is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending) return;
-
-        var cfg = ServiceConfig.Load(); // re-read: uninstall sets MaintenanceUntil just before stopping
-        if (cfg.IsMaintenanceWindow) return;
 
         Record($"service '{_watched}' was found {status} at {DateTimeOffset.UtcNow:o}; restarting");
         try { sc.Start(); } catch (Exception e) { _log.LogWarning(e, "could not restart {Service}", _watched); }

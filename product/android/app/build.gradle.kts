@@ -68,6 +68,32 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    // Generated website-category pack (see :app:buildCategories). Stored uncompressed.
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/categories"))
+    androidResources { noCompress += "kgcb" }
+}
+
+/**
+ * Downloads the UT1 blacklists (CC BY-SA 4.0, Université Toulouse Capitole) and packs them into
+ * build/generated/categories/categories.kgcb (Bloom filters read by core BloomCategoryLookup).
+ *   ./gradlew :app:buildCategories                                   # official UT1 host
+ *   ./gradlew :app:buildCategories -Pkinguard.categoriesSource=mirror # GitHub mirror
+ * Add -Pkinguard.categories=true to any build to run it automatically before packaging.
+ */
+val buildCategories by tasks.registering(Exec::class) {
+    group = "kinguard"
+    description = "Download UT1 category lists and pack them into the categories.kgcb asset"
+    val out = layout.buildDirectory.file("generated/categories/categories.kgcb").get().asFile
+    outputs.file(out)
+    commandLine(
+        "python3", rootProject.file("tools/build_categories.py").absolutePath,
+        "--out", out.absolutePath,
+        "--source", (findProperty("kinguard.categoriesSource") as String?) ?: "ut1",
+    )
+}
+if (findProperty("kinguard.categories") == "true") {
+    tasks.named("preBuild") { dependsOn(buildCategories) }
 }
 
 kotlin {
