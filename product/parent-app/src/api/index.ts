@@ -8,7 +8,7 @@ export * from './schemas';
 /** EXPO_PUBLIC_* vars are inlined at build time by Expo. */
 export const IS_MOCK = process.env.EXPO_PUBLIC_MOCK === '1';
 /** Build-time default; the parent can change it in Settings or on the login screen. */
-export const DEFAULT_API_URL = normalizeBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? '') || 'http://localhost:3000';
+export const DEFAULT_API_URL = normalizeBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? '') || 'http://localhost:8080';
 
 const http = IS_MOCK ? null : new HttpApiClient({ baseUrl: DEFAULT_API_URL });
 

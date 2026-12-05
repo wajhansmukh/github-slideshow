@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "KinGuard MVP backend (Fastify + PostgreSQL + WebSockets)",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
@@ -15,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fastify/rate-limit": "^11.3.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",
     "fastify": "^5.12.8",

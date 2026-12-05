@@ -2,6 +2,7 @@ import { randomUUID, createHash, randomBytes, randomInt } from 'node:crypto';
 import type pg from 'pg';
 import type { Hub, Command } from './hub.js';
 import { HttpError, notFound } from './errors.js';
+import { DEFAULT_TIME_ZONE, localDayMinute } from './tz.js';
 import { EventSchema, type DeviceEvent, type Policy, type PolicyBody } from './schemas.js';
 
 type Queryable = pg.Pool | pg.PoolClient;
@@ -19,7 +20,10 @@ export function ageBandFor(birthYear: number, now = new Date()): AgeBand {
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
 export function mapChild(r: any) {
-  return { id: r.id, familyId: r.family_id, displayName: r.display_name, birthYear: r.birth_year, ageBand: ageBandFor(r.birth_year) };
+  return {
+    id: r.id, familyId: r.family_id, displayName: r.display_name, birthYear: r.birth_year,
+    ageBand: ageBandFor(r.birth_year), timeZone: r.time_zone ?? DEFAULT_TIME_ZONE,
+  };
 }
 export function mapParent(r: any) {
   return { id: r.id, familyId: r.family_id, email: r.email, displayName: r.display_name };
@@ -37,7 +41,10 @@ export function mapRequest(r: any) {
   return {
     id: r.id, childId: r.child_id, deviceId: r.device_id, kind: r.kind,
     target: r.target ?? undefined, minutes: r.minutes ?? undefined, message: r.message ?? undefined,
-    status: r.status, approvedMinutes: r.approved_minutes ?? undefined,
+    eventId: r.event_id ?? undefined,
+    status: r.status,
+    answeredMinutes: r.approved_minutes ?? undefined, // v1.1 name
+    approvedMinutes: r.approved_minutes ?? undefined, // v1.0 name, kept for compatibility
     createdAt: iso(r.created_at), answeredAt: iso(r.answered_at) ?? undefined,
   };
 }
@@ -70,10 +77,9 @@ export function defaultPolicyBody(band: AgeBand): PolicyBody {
   };
 }
 
-/** True if `now` (UTC) falls inside any schedule window. Overnight windows (start > end) are supported. */
-export function inScheduleWindow(schedules: PolicyBody['schedules'], now = new Date()): boolean {
-  const day = now.getUTCDay();
-  const t = now.getUTCHours() * 60 + now.getUTCMinutes();
+/** True if `now`, seen in zone `tz`, falls inside any schedule window. Overnight windows (start > end) are supported. */
+export function inScheduleWindow(schedules: PolicyBody['schedules'], now = new Date(), tz = 'UTC'): boolean {
+  const { day, minute: t } = localDayMinute(now, tz);
   const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
   for (const s of schedules) {
     const start = toMin(s.start), end = toMin(s.end);
@@ -121,11 +127,13 @@ export class Services {
       updatedAt: iso(r.updated_at)!,
       ...body,
       bonusMinutesToday: r.bonus_today,
+      timeZone: r.time_zone,
     };
   }
-  private policySelect = `SELECT child_id, version, updated_at, body,
-      CASE WHEN bonus_date = (now() AT TIME ZONE 'utc')::date THEN bonus_minutes ELSE 0 END AS bonus_today
-      FROM policies WHERE child_id = $1`;
+  // "Today" (bonus reset) is evaluated in the child's time zone.
+  private policySelect = `SELECT p.child_id, p.version, p.updated_at, p.body, c.time_zone,
+      CASE WHEN p.bonus_date = (now() AT TIME ZONE c.time_zone)::date THEN p.bonus_minutes ELSE 0 END AS bonus_today
+      FROM policies p JOIN children c ON c.id = p.child_id WHERE p.child_id = $1`;
 
   async getPolicy(childId: string, q: Queryable = this.db): Promise<Policy> {
     const r = await q.query(this.policySelect, [childId]);
@@ -150,13 +158,15 @@ export class Services {
     actorParentId?: string,
   ): Promise<Policy> {
     const policy = await this.tx(async (c) => {
-      const r = await c.query(this.policySelect + ' FOR UPDATE', [childId]);
+      const r = await c.query(this.policySelect + ' FOR UPDATE OF p', [childId]);
       if (!r.rowCount) throw notFound('policy');
       const cur = r.rows[0];
       const next = mutate({ body: cur.body, bonus: cur.bonus_today });
       await c.query(
         `UPDATE policies SET version = version + 1, updated_at = now(), body = $2,
-           bonus_minutes = $3, bonus_date = (now() AT TIME ZONE 'utc')::date WHERE child_id = $1`,
+           bonus_minutes = $3,
+           bonus_date = (now() AT TIME ZONE (SELECT time_zone FROM children WHERE id = $1))::date
+         WHERE child_id = $1`,
         [childId, next.body, next.bonus],
       );
       const p = await this.getPolicy(childId, c);
@@ -183,6 +193,7 @@ export class Services {
     await Promise.all(devs.rows.map((d) => this.sendCommand(d.id, type, data)));
   }
   async ackCommand(deviceId: string, commandId: string) {
+    this.hub.resolveAck(commandId);
     await this.db.query('UPDATE commands SET acked_at = now() WHERE id = $1 AND device_id = $2 AND acked_at IS NULL', [commandId, deviceId]);
   }
 
@@ -227,6 +238,70 @@ export class Services {
     if (!token) return null;
     const r = await this.db.query('SELECT * FROM devices WHERE token_hash = $1 AND revoked_at IS NULL', [hashToken(token)]);
     return r.rows[0] ?? null;
+  }
+
+  // ---------- device removal (v1.3) ----------
+  /**
+   * Online: send `release`, wait up to `ackTimeoutMs` for the ack, then revoke.
+   * Offline (or no ack): revoke now and leave a one-time release ticket so `release` is delivered on next connect.
+   */
+  async removeDevice(deviceId: string, familyId: string, ackTimeoutMs: number) {
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId)) throw notFound('device');
+    const r = await this.db.query(
+      `SELECT d.* FROM devices d JOIN children c ON c.id = d.child_id WHERE d.id = $1 AND c.family_id = $2 AND d.revoked_at IS NULL`,
+      [deviceId, familyId],
+    );
+    if (!r.rowCount) throw notFound('device');
+    const device = r.rows[0];
+    let acked = false;
+    let commandId: string;
+    if (this.hub.isDeviceConnected(deviceId)) {
+      const cmdId = randomUUID();
+      commandId = cmdId;
+      const ackP = this.hub.waitForAck(cmdId, ackTimeoutMs); // register before sending to avoid a race
+      const cmd: Command = { id: cmdId, type: 'release', issuedAt: new Date().toISOString(), data: {} };
+      const delivered = this.hub.sendToDevice(deviceId, cmd);
+      await this.db.query('INSERT INTO commands (id, device_id, type, data, issued_at, delivered) VALUES ($1,$2,$3,$4,$5,$6)', [
+        cmd.id, deviceId, 'release', {}, cmd.issuedAt, delivered,
+      ]);
+      acked = delivered ? await ackP : false;
+    } else {
+      commandId = randomUUID();
+      await this.db.query(`INSERT INTO commands (id, device_id, type, data, delivered) VALUES ($1,$2,'release','{}',false)`, [commandId, deviceId]);
+    }
+    await this.db.query('UPDATE devices SET revoked_at = now() WHERE id = $1', [deviceId]);
+    await this.db.query(
+      `INSERT INTO device_releases (device_id, command_id, expires_at, delivered_at, consumed_at)
+       VALUES ($1, $2, now() + interval '30 days', $3, $3)`,
+      [deviceId, commandId, acked ? new Date() : null],
+    );
+    this.hub.disconnectDevice(deviceId, 4001, 'device removed');
+    const familyIdOfChild = await this.familyOfChild(device.child_id);
+    this.hub.pushToFamily(familyIdOfChild, { kind: 'device_status', payload: { ...this.mapDevice({ ...device, last_seen_at: device.last_seen_at }), online: false, removed: true } });
+    return { deviceId, released: acked, releasePending: !acked };
+  }
+
+  /** A revoked device that still holds an unconsumed release ticket (looked up by its old token). */
+  async pendingReleaseByToken(token: string | undefined) {
+    if (!token) return null;
+    const r = await this.db.query(
+      `SELECT d.id, d.child_id, r.command_id FROM devices d JOIN device_releases r ON r.device_id = d.id
+        WHERE d.token_hash = $1 AND d.revoked_at IS NOT NULL AND r.consumed_at IS NULL AND r.expires_at > now()`,
+      [hashToken(token)],
+    );
+    return r.rows[0] ?? null;
+  }
+  releaseCommand(commandId: string): Command {
+    return { id: commandId, type: 'release', issuedAt: new Date().toISOString(), data: {} };
+  }
+  async markReleaseDelivered(deviceId: string, consumed: boolean) {
+    await this.db.query(
+      `UPDATE device_releases SET delivered_at = COALESCE(delivered_at, now()), consumed_at = CASE WHEN $2 THEN now() ELSE consumed_at END
+        WHERE device_id = $1`,
+      [deviceId, consumed],
+    );
+    await this.db.query(`UPDATE commands SET delivered = true, acked_at = CASE WHEN $2 THEN now() ELSE acked_at END
+        WHERE device_id = $1 AND type = 'release'`, [deviceId, consumed]);
   }
 
   // ---------- alerts ----------
@@ -373,7 +448,7 @@ export class Services {
         return { body: b, bonus };
       }, parentId);
     }
-    const data: Record<string, unknown> = { requestId, approved };
+    const data: Record<string, unknown> = { requestId, eventId: req.event_id, approved };
     if (grantedMinutes) data.minutes = grantedMinutes;
     if (req.device_id) await this.sendCommand(req.device_id, 'request_answer', data);
     else await this.sendToChild(req.child_id, 'request_answer', data);
@@ -383,7 +458,7 @@ export class Services {
   // ---------- offline detection ----------
   async checkOfflineDevices(thresholdMinutes: number, now = new Date()): Promise<number> {
     const r = await this.db.query(
-      `SELECT d.*, c.display_name AS child_name, p.body AS policy_body
+      `SELECT d.*, c.display_name AS child_name, c.time_zone, p.body AS policy_body
          FROM devices d JOIN children c ON c.id = d.child_id JOIN policies p ON p.child_id = d.child_id
         WHERE d.revoked_at IS NULL AND d.offline_alerted = false
           AND d.last_seen_at IS NOT NULL AND d.last_seen_at < $1`,
@@ -392,7 +467,7 @@ export class Services {
     let created = 0;
     for (const d of r.rows) {
       if (this.hub.isDeviceConnected(d.id)) continue;
-      if (inScheduleWindow(d.policy_body.schedules ?? [], now)) continue; // expected downtime (bedtime etc.)
+      if (inScheduleWindow(d.policy_body.schedules ?? [], now, d.time_zone)) continue; // expected downtime (bedtime etc.)
       const claimed = await this.db.query('UPDATE devices SET offline_alerted = true WHERE id = $1 AND offline_alerted = false', [d.id]);
       if (!claimed.rowCount) continue;
       await this.createAlert({

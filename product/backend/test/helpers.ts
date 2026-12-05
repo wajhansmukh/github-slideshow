@@ -6,13 +6,13 @@ import { runMigrations } from '../src/migrate.js';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://kinguard:kinguard@localhost:5432/kinguard_test';
 
-export async function startTestServer() {
+export async function startTestServer(extra: Partial<Parameters<typeof buildApp>[0]> & { keepData?: boolean } = {}) {
   await runMigrations(TEST_DB);
   const pool = new pg.Pool({ connectionString: TEST_DB });
-  await pool.query(
+  if (!extra.keepData) await pool.query(
     'TRUNCATE families, parents, children, policies, policy_versions, pairing_codes, devices, events, commands, alerts, requests CASCADE',
   );
-  const built = await buildApp({ pool, jwtSecret: 'test-secret', offlineCheckIntervalMs: 0 });
+  const built = await buildApp({ pool, jwtSecret: 'test-secret', offlineCheckIntervalMs: 0, rateLimit: false, ...extra });
   await built.app.listen({ port: 0, host: '127.0.0.1' });
   const addr = built.app.server.address() as { port: number };
   const base = `http://127.0.0.1:${addr.port}`;

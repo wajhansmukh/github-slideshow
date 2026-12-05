@@ -4,6 +4,8 @@ import pg from 'pg';
 import bcrypt from 'bcryptjs';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { ZodError } from 'zod';
+import rateLimit from '@fastify/rate-limit';
+import { DEFAULT_TIME_ZONE } from './tz.js';
 import { Hub } from './hub.js';
 import { HttpError, notFound, unauthorized } from './errors.js';
 import { requireParent, signParentToken, verifyParentToken, bearer } from './auth.js';
@@ -12,7 +14,7 @@ import {
 } from './services.js';
 import {
   RegisterSchema, LoginSchema, CreateChildSchema, PolicyInputSchema, LockSchema, AnswerSchema, ActivityQuerySchema,
-  PairSchema, EventBatchSchema,
+  PairSchema, EventBatchSchema, PatchChildSchema, PushTokenSchema,
 } from './schemas.js';
 
 export interface AppOptions {
@@ -23,6 +25,10 @@ export interface AppOptions {
   logger?: boolean | object;
   offlineCheckIntervalMs?: number; // 0 disables the job
   offlineThresholdMinutes?: number;
+  /** Per-IP limits for brute-forceable endpoints; `false` disables (not recommended outside tests). */
+  rateLimit?: { loginMax: number; pairMax: number; timeWindowMs: number } | false;
+  /** How long DELETE /v1/devices/:id waits for the device to ack `release` (default 10 s). */
+  releaseAckTimeoutMs?: number;
 }
 
 const PAIRING_TTL_MS = 15 * 60_000;
@@ -40,10 +46,22 @@ export async function buildApp(opts: AppOptions) {
 
   app.decorate('svc', svc);
 
+  const rl = opts.rateLimit === undefined ? { loginMax: 10, pairMax: 20, timeWindowMs: 60_000 } : opts.rateLimit;
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: (_req, ctx) => ({
+      statusCode: 429, error: 'rate_limited', message: `too many attempts, retry in ${Math.ceil(ctx.ttl / 1000)} s`,
+    }),
+  });
+  const limit = (max: number | undefined) => ({
+    rateLimit: { max: rl && max ? max : Number.MAX_SAFE_INTEGER, timeWindow: rl ? rl.timeWindowMs : 60_000 },
+  });
+
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof ZodError) {
       return reply.code(400).send({ error: 'validation_error', message: 'invalid request', details: err.issues });
     }
+    if (err.statusCode === 429) return reply.code(429).send({ error: 'rate_limited', message: err.message });
     if (err instanceof HttpError) {
       return reply.code(err.statusCode).send({ error: err.code, message: err.message, details: err.details });
     }
@@ -81,7 +99,7 @@ export async function buildApp(opts: AppOptions) {
     }
   });
 
-  app.post('/v1/auth/login', async (req) => {
+  app.post('/v1/auth/login', { config: limit(rl ? rl.loginMax : undefined) }, async (req) => {
     const b = LoginSchema.parse(req.body);
     const r = await pool.query('SELECT * FROM parents WHERE lower(email) = lower($1)', [b.email]);
     const row = r.rows[0];
@@ -101,13 +119,28 @@ export async function buildApp(opts: AppOptions) {
     const { familyId } = requireParent(secret, req);
     const b = CreateChildSchema.parse(req.body);
     const child = await svc.tx(async (c) => {
-      const r = await c.query('INSERT INTO children (id, family_id, display_name, birth_year) VALUES ($1,$2,$3,$4) RETURNING *', [
-        randomUUID(), familyId, b.displayName, b.birthYear,
-      ]);
+      const r = await c.query(
+        'INSERT INTO children (id, family_id, display_name, birth_year, time_zone) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+        [randomUUID(), familyId, b.displayName, b.birthYear, b.timeZone ?? DEFAULT_TIME_ZONE],
+      );
       await svc.createInitialPolicy(c, r.rows[0].id, ageBandFor(b.birthYear));
       return mapChild(r.rows[0]);
     });
     return reply.code(201).send(child);
+  });
+
+  app.patch<{ Params: { id: string } }>('/v1/children/:id', async (req) => {
+    const { familyId, parentId } = requireParent(secret, req);
+    const cur = await svc.childForFamily(req.params.id, familyId);
+    const b = PatchChildSchema.parse(req.body);
+    const r = await pool.query(
+      `UPDATE children SET display_name = COALESCE($2, display_name), birth_year = COALESCE($3, birth_year),
+         time_zone = COALESCE($4, time_zone) WHERE id = $1 RETURNING *`,
+      [req.params.id, b.displayName ?? null, b.birthYear ?? null, b.timeZone ?? null],
+    );
+    // Policy.timeZone mirrors Child.timeZone, so a zone change is a new policy version pushed to devices.
+    if (b.timeZone && b.timeZone !== cur.time_zone) await svc.updatePolicy(req.params.id, (p) => p, parentId);
+    return mapChild(r.rows[0]);
   });
 
   app.get<{ Params: { id: string } }>('/v1/children/:id/policy', async (req) => {
@@ -230,7 +263,7 @@ export async function buildApp(opts: AppOptions) {
   });
 
   // ------------------------------------------------------------------ device endpoints
-  app.post('/v1/devices/pair', async (req, reply) => {
+  app.post('/v1/devices/pair', { config: limit(rl ? rl.pairMax : undefined) }, async (req, reply) => {
     const b = PairSchema.parse(req.body);
     const code = b.code.toUpperCase().replace(/[\s-]/g, '');
     const token = newDeviceToken();
@@ -246,13 +279,16 @@ export async function buildApp(opts: AppOptions) {
          VALUES ($1,$2,$3,$4,$5,$6,$7, now()) RETURNING *`,
         [randomUUID(), childId, b.platform, b.model, b.osVersion, b.agentVersion, hashToken(token)],
       );
-      const child = await c.query('SELECT display_name FROM children WHERE id = $1', [childId]);
-      return { device: d.rows[0], childId, childDisplayName: child.rows[0].display_name, policy: await svc.getPolicy(childId, c) };
+      const child = await c.query('SELECT display_name, time_zone FROM children WHERE id = $1', [childId]);
+      return {
+        device: d.rows[0], childId, childDisplayName: child.rows[0].display_name, childTimeZone: child.rows[0].time_zone,
+        policy: await svc.getPolicy(childId, c),
+      };
     });
     await svc.pushDeviceStatus(result.device.id);
     return reply.code(201).send({
       deviceId: result.device.id, deviceToken: token, childId: result.childId, policy: result.policy,
-      childDisplayName: result.childDisplayName,
+      childDisplayName: result.childDisplayName, childTimeZone: result.childTimeZone,
     });
   });
 
@@ -268,7 +304,28 @@ export async function buildApp(opts: AppOptions) {
     return svc.ingestEvents(device, events);
   });
 
-  app.get('/v1/devices/policy', async (req) => {
+  // v1.3: remove a device. Sends `release` first if online (waits for ack), then revokes the token.
+  app.delete<{ Params: { id: string } }>('/v1/devices/:id', async (req) => {
+    const { familyId } = requireParent(secret, req);
+    return svc.removeDevice(req.params.id, familyId, opts.releaseAckTimeoutMs ?? 10_000);
+  });
+
+  app.post('/v1/devices/push-token', async (req, reply) => {
+    const device = await requireDevice(req);
+    const b = PushTokenSchema.parse(req.body);
+    await pool.query('UPDATE devices SET push_provider = $2, push_token = $3, push_token_updated_at = now() WHERE id = $1', [
+      device.id, b.provider, b.token,
+    ]);
+    return reply.code(204).send();
+  });
+
+  app.get('/v1/devices/policy', async (req, reply) => {
+    const released = await svc.pendingReleaseByToken(bearer(req));
+    if (released) {
+      // HTTP-only agents: hand over the release command once (ticket consumed on delivery).
+      await svc.markReleaseDelivered(released.id, true);
+      return reply.code(410).send({ error: 'device_removed', message: 'device was removed by a parent', command: svc.releaseCommand(released.command_id) });
+    }
     const device = await requireDevice(req);
     await pool.query('UPDATE devices SET last_seen_at = now(), offline_alerted = false WHERE id = $1', [device.id]);
     return svc.getPolicy(device.child_id);
@@ -284,8 +341,11 @@ export async function buildApp(opts: AppOptions) {
       const token = url.searchParams.get('token') ?? (req.headers.authorization?.replace(/^Bearer\s+/i, '') || undefined);
       if (url.pathname === '/v1/devices/ws') {
         const device = await svc.deviceByToken(token ?? undefined);
-        if (!device) return reject(socket, 401);
-        wss.handleUpgrade(req, socket, head, (ws) => onDevice(ws, device));
+        if (device) return wss.handleUpgrade(req, socket, head, (ws) => onDevice(ws, device));
+        // Removed device with an unconsumed one-time release ticket: accept once, in release-only mode.
+        const released = await svc.pendingReleaseByToken(token ?? undefined);
+        if (released) return wss.handleUpgrade(req, socket, head, (ws) => onReleasedDevice(ws, released));
+        return reject(socket, 401);
       } else if (url.pathname === '/v1/parents/ws') {
         const claims = verifyParentToken(secret, token ?? undefined);
         if (!claims) return reject(socket, 401);
@@ -345,6 +405,23 @@ export async function buildApp(opts: AppOptions) {
     } catch (err) {
       app.log.error(err);
     }
+  }
+
+  function onReleasedDevice(ws: WebSocket, released: { id: string; command_id: string }) {
+    alive.set(ws, true);
+    ws.on('pong', () => alive.set(ws, true));
+    ws.on('error', () => {});
+    ws.on('message', async (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString());
+        if (msg?.commandId === released.command_id) {
+          await svc.markReleaseDelivered(released.id, true);
+          ws.close(4001, 'device removed');
+        }
+      } catch { /* ignore everything else: this socket only carries the release */ }
+    });
+    ws.send(JSON.stringify(svc.releaseCommand(released.command_id)));
+    svc.markReleaseDelivered(released.id, false).catch((err) => app.log.error(err));
   }
 
   function onParent(ws: WebSocket, familyId: string) {

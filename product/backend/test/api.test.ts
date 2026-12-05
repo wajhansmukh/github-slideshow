@@ -206,7 +206,7 @@ describe('requests', () => {
     expect(ans.status).toBe(200);
     expect(ans.body.status).toBe('approved');
     const answer = await device.waitFor((m) => m.type === 'request_answer');
-    expect(answer.data).toEqual({ requestId: reqId, approved: true, minutes: 20 });
+    expect(answer.data).toEqual({ requestId: reqId, eventId: pending.body[0].eventId, approved: true, minutes: 20 });
     const upd = await device.waitFor((m) => m.type === 'policy_update' && m.data.policy.bonusMinutesToday === 20);
     expect(upd.data.policy.version).toBe(2);
 

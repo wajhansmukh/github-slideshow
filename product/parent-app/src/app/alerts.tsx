@@ -14,9 +14,18 @@ const SEVERITY = {
   warning: { label: 'al.warning' as const, tone: 'warning' as const },
   info: { label: 'al.info' as const, tone: 'info' as const },
 };
-const KNOWN_TYPES = ['tamper', 'device_offline', 'app_installed', 'geofence', 'request', 'web_blocked'];
+/** Backend alert types (backend CONTRACT-NOTES §10) -> localized title keys. */
+const TYPE_KEYS: Record<string, MessageKey> = {
+  tamper: 'al.type.tamper',
+  device_offline: 'al.type.device_offline',
+  app_installed: 'al.type.app_installed',
+  geofence: 'al.type.geofence',
+  request: 'al.type.request',
+  web_blocked_adult: 'al.type.web_blocked',
+  web_blocked: 'al.type.web_blocked',
+};
 /** alert.message is server-generated (English today); the type title is localized here. */
-const typeKey = (type: string) => `al.type.${KNOWN_TYPES.includes(type) ? type : 'other'}` as MessageKey;
+const typeKey = (type: string): MessageKey => TYPE_KEYS[type] ?? 'al.type.other';
 
 export default function Alerts() {
   const q = useAlerts();

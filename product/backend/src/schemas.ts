@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidTimeZone } from './tz.js';
 
 export const WEB_CATEGORIES = [
   'adult', 'gambling', 'violence', 'drugs', 'weapons', 'social_media',
@@ -71,6 +72,7 @@ export interface Policy extends PolicyBody {
   version: number;
   updatedAt: string;
   bonusMinutesToday: number;
+  timeZone: string; // v1.3: copied from Child.timeZone
 }
 
 export const RegisterSchema = z.object({
@@ -88,7 +90,18 @@ export const CreateChildSchema = z.object({
     .number()
     .int()
     .refine((y) => y <= thisYear() && y >= thisYear() - 18, 'child must be 0-17 years old'),
+  timeZone: z.string().min(1).max(64).refine((tz) => isValidTimeZone(tz), 'unknown IANA time zone').optional(),
 });
+
+const timeZone = z.string().min(1).max(64).refine((tz) => isValidTimeZone(tz), 'unknown IANA time zone');
+export const PatchChildSchema = z
+  .object({
+    displayName: CreateChildSchema.shape.displayName.optional(),
+    birthYear: CreateChildSchema.shape.birthYear.optional(),
+    timeZone: timeZone.optional(),
+  })
+  .refine((o) => Object.keys(o).length > 0, 'at least one field is required');
+export const PushTokenSchema = z.object({ provider: z.enum(['fcm', 'apns']), token: z.string().min(1).max(4096) });
 
 export const LockSchema = z.object({ until: isoDate.optional() }).default({});
 export const AnswerSchema = z.object({

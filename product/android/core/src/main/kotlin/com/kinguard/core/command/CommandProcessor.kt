@@ -24,6 +24,12 @@ sealed interface Effect {
     data object RequestLocation : Effect
     /** Tell the child the outcome of their request (visible notification). */
     data class RequestAnswered(val kind: RequestKind, val target: String?, val approved: Boolean, val minutes: Int?) : Effect
+    /**
+     * v1.3 parent-authorised removal. Performed AFTER the preceding Ack has been sent: clear
+     * Device Owner restrictions, stop always-on VPN and the service, notify the child, then
+     * clearDeviceOwnerApp. Local state has already been wiped.
+     */
+    data object Release : Effect
     /** Something was wrong with the command; logged, never shown to the child. */
     data class Log(val message: String) : Effect
 }
@@ -83,17 +89,16 @@ class CommandProcessor(
 
             is ParsedCommand.LocateNow -> Transition(base, listOf(Effect.Ack(command.id), Effect.RequestLocation))
 
+            // Ack first: the server revokes the token after the ack, and teardown closes the socket.
+            is ParsedCommand.Release -> Transition(DeviceState(recentCommandIds = base.recentCommandIds), listOf(Effect.Ack(command.id), Effect.Release))
+
             is ParsedCommand.RequestAnswer -> {
                 val ans = parsed.data
-                // Match: Request.id (if the server echoed our event id), then eventId, then the
-                // only pending request. Otherwise ack and rely on the follow-up policy_update,
-                // into which the backend folds approvals (bonus minutes / allowDomains / rules).
-                val key = when {
-                    ans.requestId in base.pendingRequests -> ans.requestId
-                    ans.eventId != null && ans.eventId in base.pendingRequests -> ans.eventId
-                    base.pendingRequests.size == 1 -> base.pendingRequests.keys.single()
-                    else -> null
-                } ?: return Transition(base, listOf(Effect.Ack(command.id), Effect.Log("request_answer for unknown request ${ans.requestId}")))
+                // v1.3: match on eventId (id of our request event); requestId kept for servers
+                // that reuse the event id. Unmatched answers are acked; the backend also folds
+                // approvals into the next policy_update.
+                val key = listOfNotNull(ans.eventId, ans.requestId).firstOrNull { it in base.pendingRequests }
+                    ?: return Transition(base, listOf(Effect.Ack(command.id), Effect.Log("request_answer for unknown request ${ans.requestId}")))
                 val pending = base.pendingRequests.getValue(key)
                 val remaining = base.copy(pendingRequests = base.pendingRequests - key)
                 val effects = mutableListOf<Effect>(Effect.Ack(command.id))

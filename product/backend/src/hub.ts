@@ -2,7 +2,7 @@ import type { WebSocket } from 'ws';
 
 export interface Command {
   id: string;
-  type: 'policy_update' | 'lock_now' | 'unlock' | 'locate_now' | 'request_answer';
+  type: 'policy_update' | 'lock_now' | 'unlock' | 'locate_now' | 'request_answer' | 'release';
   issuedAt: string;
   data: Record<string, unknown>;
 }
@@ -15,6 +15,22 @@ export interface ParentPush {
 export class Hub {
   private devices = new Map<string, { ws: WebSocket; childId: string }>();
   private parents = new Map<string, Set<WebSocket>>();
+  private ackWaiters = new Map<string, () => void>();
+
+  /** Resolves true when the device acks `commandId`, false after `timeoutMs`. */
+  waitForAck(commandId: string, timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const t = setTimeout(() => { this.ackWaiters.delete(commandId); resolve(false); }, timeoutMs);
+      this.ackWaiters.set(commandId, () => { clearTimeout(t); this.ackWaiters.delete(commandId); resolve(true); });
+    });
+  }
+  resolveAck(commandId: string) {
+    this.ackWaiters.get(commandId)?.();
+  }
+  disconnectDevice(deviceId: string, code: number, reason: string) {
+    const conn = this.devices.get(deviceId);
+    if (conn) { this.devices.delete(deviceId); conn.ws.close(code, reason); }
+  }
 
   addDevice(deviceId: string, childId: string, ws: WebSocket) {
     const prev = this.devices.get(deviceId);
