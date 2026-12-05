@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../state/auth';
+import { I18nProvider, useI18n } from '../i18n';
 import { makeQueryClient } from '../state/queries';
 import { RealtimeProvider } from '../state/realtime';
 import { ToastHost } from '../state/toast';
@@ -13,6 +14,7 @@ import { colors } from '../ui/theme';
 
 function AppStack() {
   const { ready, session } = useAuth();
+  const { t } = useI18n();
   if (!ready) return <Loading label="Starting KinGuard" />;
   const signedIn = !!session;
   return (
@@ -26,21 +28,27 @@ function AppStack() {
         }}
       >
         <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="login" options={{ title: 'Log in', headerShown: false }} />
-          <Stack.Screen name="signup" options={{ title: 'Create account' }} />
+          <Stack.Screen name="login" options={{ title: t('login.submit'), headerShown: false }} />
+          <Stack.Screen name="signup" options={{ title: t('screen.signup') }} />
         </Stack.Protected>
         <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="index" options={{ title: 'Family', headerShown: false }} />
-          <Stack.Screen name="alerts" options={{ title: 'Alerts', headerShown: false }} />
-          <Stack.Screen name="requests" options={{ title: 'Requests', headerShown: false }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
-          <Stack.Screen name="child/[id]" options={{ title: 'Child' }} />
-          <Stack.Screen name="add-child" options={{ title: 'Add a child' }} />
-          <Stack.Screen name="add-device/[childId]" options={{ title: 'Add a device' }} />
+          <Stack.Screen name="index" options={{ title: t('nav.family'), headerShown: false }} />
+          <Stack.Screen name="alerts" options={{ title: t('nav.alerts'), headerShown: false }} />
+          <Stack.Screen name="requests" options={{ title: t('nav.requests'), headerShown: false }} />
+          <Stack.Screen name="settings" options={{ title: t('nav.settings'), headerShown: false }} />
+          <Stack.Screen name="child/[id]" options={{ title: t('screen.child') }} />
+          <Stack.Screen name="add-child" options={{ title: t('screen.addChild') }} />
+          <Stack.Screen name="add-device/[childId]" options={{ title: t('screen.addDevice') }} />
         </Stack.Protected>
       </Stack>
     </RealtimeProvider>
   );
+}
+
+/** Applies LTR/RTL to the whole tree immediately (Yoga `direction`), without an app restart. */
+function DirectionalRoot({ children }: { children: React.ReactNode }) {
+  const { isRTL } = useI18n();
+  return <View style={{ flex: 1, backgroundColor: colors.bg, direction: isRTL ? 'rtl' : 'ltr' }}>{children}</View>;
 }
 
 export default function RootLayout() {
@@ -48,13 +56,15 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={qc}>
-        <AuthProvider>
-          <View style={{ flex: 1, backgroundColor: colors.bg }}>
-            <StatusBar style="dark" />
-            <AppStack />
-            <ToastHost />
-          </View>
-        </AuthProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <DirectionalRoot>
+              <StatusBar style="dark" />
+              <AppStack />
+              <ToastHost />
+            </DirectionalRoot>
+          </AuthProvider>
+        </I18nProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

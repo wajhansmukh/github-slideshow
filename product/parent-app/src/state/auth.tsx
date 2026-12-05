@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
-import type { Family, Parent } from '../api';
+import type { Family, Parent, RegisterInput } from '../api';
 import { storage } from './storage';
 
 const KEY = 'kinguard.session.v1';
@@ -16,7 +16,7 @@ interface AuthState {
   ready: boolean;
   session: Session | null;
   signIn(email: string, password: string): Promise<void>;
-  signUp(input: { email: string; password: string; displayName: string; familyName: string }): Promise<void>;
+  signUp(input: RegisterInput): Promise<void>;
   signOut(): Promise<void>;
 }
 

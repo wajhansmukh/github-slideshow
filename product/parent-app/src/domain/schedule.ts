@@ -1,5 +1,6 @@
 import type { Schedule } from '../api/schemas';
 import { HHMM_RE } from '../api/schemas';
+import { zonedParts } from './timezone';
 
 export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
@@ -20,9 +21,23 @@ export function durationMinutes(s: Pick<Schedule, 'start' | 'end'>): number {
   return b > a ? b - a : 24 * 60 - a + b;
 }
 
+export type ScheduleIssueCode =
+  | 'name_required'
+  | 'days_required'
+  | 'days_range'
+  | 'days_duplicate'
+  | 'start_format'
+  | 'end_format'
+  | 'same_time'
+  | 'overlap';
+
 export interface ScheduleIssue {
   field: 'name' | 'days' | 'start' | 'end' | 'overlap';
+  /** Stable code for translation (i18n key `schedule.issue.<code>`). */
+  code: ScheduleIssueCode;
+  /** English fallback message. */
   message: string;
+  params?: Record<string, string>;
 }
 
 /**
@@ -31,17 +46,17 @@ export interface ScheduleIssue {
  */
 export function validateSchedule(s: Schedule): ScheduleIssue[] {
   const issues: ScheduleIssue[] = [];
-  if (!s.name.trim()) issues.push({ field: 'name', message: 'Give this schedule a name.' });
-  if (s.days.length === 0) issues.push({ field: 'days', message: 'Pick at least one day.' });
+  if (!s.name.trim()) issues.push({ field: 'name', code: 'name_required', message: 'Give this schedule a name.' });
+  if (s.days.length === 0) issues.push({ field: 'days', code: 'days_required', message: 'Pick at least one day.' });
   if (s.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6))
-    issues.push({ field: 'days', message: 'Days must be Sunday (0) to Saturday (6).' });
-  if (new Set(s.days).size !== s.days.length) issues.push({ field: 'days', message: 'A day is listed twice.' });
+    issues.push({ field: 'days', code: 'days_range', message: 'Days must be Sunday (0) to Saturday (6).' });
+  if (new Set(s.days).size !== s.days.length) issues.push({ field: 'days', code: 'days_duplicate', message: 'A day is listed twice.' });
   const startOk = HHMM_RE.test(s.start);
   const endOk = HHMM_RE.test(s.end);
-  if (!startOk) issues.push({ field: 'start', message: 'Start time must be HH:MM (24-hour), e.g. 21:00.' });
-  if (!endOk) issues.push({ field: 'end', message: 'End time must be HH:MM (24-hour), e.g. 07:00.' });
+  if (!startOk) issues.push({ field: 'start', code: 'start_format', message: 'Start time must be HH:MM (24-hour), e.g. 21:00.' });
+  if (!endOk) issues.push({ field: 'end', code: 'end_format', message: 'End time must be HH:MM (24-hour), e.g. 07:00.' });
   if (startOk && endOk && s.start === s.end)
-    issues.push({ field: 'end', message: 'Start and end are the same. Use different times.' });
+    issues.push({ field: 'end', code: 'same_time', message: 'Start and end are the same. Use different times.' });
   return issues;
 }
 
@@ -79,8 +94,8 @@ export function validateSchedules(list: Schedule[]): Record<string, ScheduleIssu
       const b = list[j];
       if (out[a.id].length || out[b.id].length) continue;
       if (schedulesOverlap(a, b)) {
-        out[a.id].push({ field: 'overlap', message: `Overlaps with "${b.name}".` });
-        out[b.id].push({ field: 'overlap', message: `Overlaps with "${a.name}".` });
+        out[a.id].push({ field: 'overlap', code: 'overlap', message: `Overlaps with "${b.name}".`, params: { other: b.name } });
+        out[b.id].push({ field: 'overlap', code: 'overlap', message: `Overlaps with "${a.name}".`, params: { other: a.name } });
       }
     }
   }
@@ -92,10 +107,21 @@ export function hasBlockingIssues(issues: Record<string, ScheduleIssue[]>): bool
   return Object.values(issues).some((l) => l.some((i) => i.field !== 'overlap'));
 }
 
-/** Is the schedule in force at `when` (local time of the given Date)? Handles overnight windows. */
-export function isScheduleActive(s: Schedule, when: Date): boolean {
-  const day = when.getDay();
-  const mins = when.getHours() * 60 + when.getMinutes();
+/**
+ * Is the schedule in force at `when`? Evaluated in `timeZone` (the child's zone,
+ * contract v1.1) when given, else in the runtime's local time. Handles overnight windows.
+ */
+export function isScheduleActive(s: Schedule, when: Date, timeZone?: string): boolean {
+  let day: number;
+  let mins: number;
+  if (timeZone) {
+    const p = zonedParts(when, timeZone);
+    day = p.weekday;
+    mins = p.hour * 60 + p.minute;
+  } else {
+    day = when.getDay();
+    mins = when.getHours() * 60 + when.getMinutes();
+  }
   const a = toMinutes(s.start);
   const b = toMinutes(s.end);
   if (!isOvernight(s)) return s.days.includes(day) && mins >= a && mins < b;

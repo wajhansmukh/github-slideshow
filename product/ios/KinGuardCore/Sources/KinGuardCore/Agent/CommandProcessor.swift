@@ -8,8 +8,28 @@ public enum AgentEffect: Hashable, Sendable {
     case updateLocationMonitoring
     /// Get a one-off location fix and send a `location` event.
     case locateNow
-    /// Tell the child their request was answered.
-    case notifyChild(title: String, body: String)
+    /// Tell the child their request was answered. Localized by the app layer (see ChildNotification).
+    case notifyChild(ChildNotification)
+}
+
+/// Child-facing notification, localized in the app with keys from `localizationKey`.
+public enum ChildNotification: Hashable, Sendable {
+    case moreTimeApproved(minutes: Int)
+    case appUnlocked(minutes: Int)
+    case siteUnlocked(domain: String, minutes: Int)
+    case requestDenied
+    case budgetWarning(minutesLeft: Int)
+
+    /// Keys in Localizable.strings: "<key>.title" and "<key>.body".
+    public var localizationKey: String {
+        switch self {
+        case .moreTimeApproved: return "notify.moreTimeApproved"
+        case .appUnlocked: return "notify.appUnlocked"
+        case .siteUnlocked: return "notify.siteUnlocked"
+        case .requestDenied: return "notify.requestDenied"
+        case .budgetWarning: return "notify.budgetWarning"
+        }
+    }
 }
 
 public struct CommandOutcome: Equatable, Sendable {
@@ -65,9 +85,9 @@ public struct CommandProcessor: Sendable {
                 let grant = makeGrant(for: answer, pending: pending, now: now)
                 s.grants.append(grant)
                 effects.insert(.reconcileShields)
-                effects.insert(.notifyChild(title: "Request approved", body: approvalText(grant: grant, now: now)))
+                effects.insert(.notifyChild(approvalNotification(grant: grant, now: now)))
             } else {
-                effects.insert(.notifyChild(title: "Request declined", body: "Your parent said no this time."))
+                effects.insert(.notifyChild(.requestDenied))
             }
 
         case .unknown:
@@ -89,6 +109,7 @@ public struct CommandProcessor: Sendable {
         var s = state
         s.policy = policy
         s.appliedPolicyVersion = policy.version
+        if let tz = policy.childTimeZone, TimeZone(identifier: tz) != nil { s.childTimeZone = tz }
         if s.pauseOverriddenForVersion != policy.version { s.pauseOverriddenForVersion = nil }
         return s
     }
@@ -115,12 +136,12 @@ public struct CommandProcessor: Sendable {
         }
     }
 
-    private func approvalText(grant: Grant, now: Date) -> String {
+    private func approvalNotification(grant: Grant, now: Date) -> ChildNotification {
         let minutes = Int((grant.expiresAt.timeIntervalSince(now) / 60).rounded())
         switch grant.kind {
-        case .moreTime: return "You have \(minutes) more minutes."
-        case .unblockRule: return "The app is unlocked for \(minutes) minutes."
-        case .unblockDomain(let d): return "\(d) is unlocked for \(minutes) minutes."
+        case .moreTime: return .moreTimeApproved(minutes: minutes)
+        case .unblockRule: return .appUnlocked(minutes: minutes)
+        case .unblockDomain(let d): return .siteUnlocked(domain: d, minutes: minutes)
         }
     }
 }

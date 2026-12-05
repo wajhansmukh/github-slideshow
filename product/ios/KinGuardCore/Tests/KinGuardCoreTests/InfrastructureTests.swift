@@ -178,3 +178,67 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(url.absoluteString, "wss://api.example.com/v1/devices/ws?token=a%20b")
     }
 }
+
+final class ChildTimeZoneTests: XCTestCase {
+    func testResolutionOrderAndFallback() {
+        XCTAssertEqual(ChildTimeZone.resolve("Europe/London", "Asia/Tokyo").identifier, "Europe/London")
+        XCTAssertEqual(ChildTimeZone.resolve(nil, "Asia/Tokyo").identifier, "Asia/Tokyo")
+        XCTAssertEqual(ChildTimeZone.resolve("Not/AZone", nil).identifier, "Asia/Dubai")
+        XCTAssertEqual(ChildTimeZone.resolve(nil).identifier, ChildTimeZone.launchDefaultIdentifier)
+        XCTAssertEqual(ChildTimeZone.resolve(nil, fallback: "UTC").identifier, "UTC")
+    }
+
+    func testStateAndPolicyZones() {
+        var s = TestSupport.state(TestSupport.policy())
+        XCTAssertEqual(ChildTimeZone.calendar(state: s).timeZone.identifier, "Asia/Dubai")
+        s.policy?.childTimeZone = "Asia/Riyadh"
+        XCTAssertEqual(ChildTimeZone.calendar(state: s).timeZone.identifier, "Asia/Riyadh")
+        s.childTimeZone = "Europe/Paris"
+        XCTAssertEqual(ChildTimeZone.calendar(state: s).timeZone.identifier, "Europe/Paris")
+        XCTAssertEqual(ChildTimeZone.calendar(state: s).identifier, .gregorian)
+    }
+
+    func testPolicyUpdateStoresChildZone() {
+        let p = CommandProcessor(calendar: TestSupport.calendar())
+        var policy = TestSupport.policy(version: 2)
+        policy.childTimeZone = "Asia/Dubai"
+        let out = p.handle(Command(payload: .policyUpdate(policy)), state: AgentState(), now: Date())
+        XCTAssertEqual(out.state.childTimeZone, "Asia/Dubai")
+    }
+
+    func testTodayIsEvaluatedInChildZone() {
+        // 2026-12-07 21:30 UTC is already Tuesday 01:30 in Dubai (UTC+4).
+        let dubai = ShieldPlanner(calendar: ChildTimeZone.calendar(for: TimeZone(identifier: "Asia/Dubai")!))
+        let utc = ShieldPlanner(calendar: ChildTimeZone.calendar(for: TimeZone(identifier: "UTC")!))
+        let instant = ISO8601.date(from: "2026-12-07T21:30:00Z")!
+        XCTAssertEqual(dubai.evaluator.dayKey(for: instant), "2026-12-08")
+        XCTAssertEqual(utc.evaluator.dayKey(for: instant), "2026-12-07")
+
+        // Budget marks recorded for Dubai's Monday do not count on Dubai's Tuesday.
+        var s = TestSupport.state(TestSupport.policy(budget: 60))
+        s.recordThreshold(.budget, minutes: 60, dayKey: "2026-12-07")
+        XCTAssertEqual(dubai.plan(state: s, now: instant, availableTokenKeys: []).restriction, .none)
+        XCTAssertEqual(utc.plan(state: s, now: instant, availableTokenKeys: []).restriction, .allowListOnly)
+
+        // UAE school-night bedtime Sun-Thu (0-4) 21:00-06:00 in Dubai: Monday 22:00 Dubai = 18:00 UTC.
+        let bed = Schedule(id: "b", name: "Bedtime", days: [0, 1, 2, 3, 4], start: "21:00", end: "06:00", mode: .blockAll)
+        XCTAssertTrue(dubai.evaluator.isActive(bed, at: ISO8601.date(from: "2026-12-07T18:00:00Z")!))
+        XCTAssertFalse(utc.evaluator.isActive(bed, at: ISO8601.date(from: "2026-12-07T18:00:00Z")!))
+    }
+}
+
+final class LocalizedMessagingTests: XCTestCase {
+    func testArabicLocalizerAndDigits() {
+        let ar: ShieldMessaging.Localizer = { key, english in
+            ["shield.budget.title": "انتهى وقت الشاشة",
+             "shield.budget.subtitle": "لقد استخدمت %@ دقيقة اليوم."][key] ?? english
+        }
+        var plan = ShieldPlan.empty
+        plan.reasons = [.budgetExhausted(minutes: 60)]
+        let c = ShieldMessaging.copy(for: plan, appName: nil, requestPending: false,
+                                     locale: Locale(identifier: "ar_AE"), localize: ar)
+        XCTAssertEqual(c.title, "انتهى وقت الشاشة")
+        // ar_AE may use Latin or Arabic-Indic digits depending on OS data; either way not empty.
+        XCTAssertTrue(c.subtitle.hasPrefix("لقد استخدمت"))
+    }
+}

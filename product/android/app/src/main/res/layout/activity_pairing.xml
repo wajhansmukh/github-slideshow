@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/pair_title" android:textAlignment="viewStart"
+        android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+    <com.google.android.material.textfield.TextInputLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" android:hint="@string/pair_hint">
+        <!-- Codes are Latin A-Z/0-9: force LTR so they read correctly in Arabic UI. -->
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/code"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:inputType="textCapCharacters|textNoSuggestions" android:maxLength="9"
+            android:textDirection="ltr" android:layoutDirection="ltr" android:importantForAutofill="no" />
+    </com.google.android.material.textfield.TextInputLayout>
+    <TextView android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textAlignment="viewStart" android:textColor="?attr/colorError"
+        android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/connect"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:text="@string/pair_button" />
+    <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal" android:layout_marginTop="16dp" android:visibility="gone" />
+</LinearLayout>

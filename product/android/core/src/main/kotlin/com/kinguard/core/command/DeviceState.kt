@@ -30,6 +30,10 @@ data class DeviceState(
     fun prune(now: Instant): DeviceState = copy(
         grants = grants.filter { it.isActive(now) },
         localLock = localLock?.takeIf { it.isActive(now) },
+        // Unanswered requests older than a day are stale (the server also expires them).
+        pendingRequests = pendingRequests.filterValues { r ->
+            TimeUtil.parseInstant(r.createdAt)?.let { now.isBefore(it.plusSeconds(86_400)) } ?: false
+        },
     )
 }
 

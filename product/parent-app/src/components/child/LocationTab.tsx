@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import type { Geofence } from '../../api';
 import { GeofenceSchema } from '../../api';
-import { timeAgo } from '../../domain/format';
+import { useI18n } from '../../i18n';
 import { newId } from '../../domain/presets';
 import { useActivity } from '../../state/queries';
 import { Body, Button, Card, Chip, Field, H2, Loading, Row, ToggleRow } from '../../ui/components';
@@ -10,6 +10,7 @@ import { colors, radius, space } from '../../ui/theme';
 import { usePolicyEditor } from './usePolicyEditor';
 
 export function LocationTab({ childId }: { childId: string }) {
+  const { t, ago } = useI18n();
   const { policy, save } = usePolicyEditor(childId);
   const activity = useActivity(childId, 1).data;
   if (!policy) return <Loading />;
@@ -21,19 +22,19 @@ export function LocationTab({ childId }: { childId: string }) {
     <View style={{ gap: space.md }}>
       <Card>
         <ToggleRow
-          label="Share location"
-          description="Your child sees a notice on their device whenever location sharing is on."
+          label={t('loc.share')}
+          description={t('loc.shareHint')}
           value={loc.enabled}
           onValueChange={(enabled) => save((p) => ({ ...p, location: { ...p.location, enabled } }))}
         />
       </Card>
 
       <Card>
-        <H2>Map</H2>
+        <H2>{t('loc.map')}</H2>
         <View
           accessible
           accessibilityLabel={
-            last ? `Last known location: latitude ${last.lat.toFixed(4)}, longitude ${last.lng.toFixed(4)}` : 'No location yet'
+            last ? t('loc.lastA11y', { lat: last.lat.toFixed(4), lng: last.lng.toFixed(4) }) : t('loc.noLocA11y')
           }
           style={{
             height: 200,
@@ -44,34 +45,45 @@ export function LocationTab({ childId }: { childId: string }) {
             padding: space.md,
           }}
         >
-          <Body style={{ fontWeight: '700' }}>Map coming soon</Body>
+          <Body style={{ fontWeight: '700' }}>{t('loc.mapSoon')}</Body>
           {last ? (
             <Body muted style={{ textAlign: 'center' }}>
-              Last seen at {last.lat.toFixed(4)}, {last.lng.toFixed(4)}
-              {last.accuracyMeters ? ` (±${Math.round(last.accuracyMeters)} m)` : ''} · {timeAgo(last.occurredAt)}
+              {t('loc.lastSeen', {
+                lat: last.lat.toFixed(4),
+                lng: last.lng.toFixed(4),
+                acc: last.accuracyMeters ? t('loc.acc', { m: Math.round(last.accuracyMeters) }) : '',
+                ago: ago(last.occurredAt),
+              })}
             </Body>
           ) : (
-            <Body muted>No location reported yet.</Body>
+            <Body muted>{t('loc.noLoc')}</Body>
           )}
         </View>
       </Card>
 
       <Card>
-        <H2>Places</H2>
-        <Body muted>Get a notification when your child arrives at or leaves a place.</Body>
-        {loc.geofences.length === 0 ? <Body muted>No places yet.</Body> : null}
+        <H2>{t('loc.places')}</H2>
+        <Body muted>{t('loc.placesIntro')}</Body>
+        {loc.geofences.length === 0 ? <Body muted>{t('loc.noPlaces')}</Body> : null}
         {loc.geofences.map((g) => (
           <View key={g.id} style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flexShrink: 1 }}>
                 <Body style={{ fontWeight: '700' }}>{g.name}</Body>
                 <Body muted>
-                  {g.lat.toFixed(4)}, {g.lng.toFixed(4)} · {g.radiusMeters} m · notify on {g.notifyOn.join(' & ') || 'nothing'}
+                  {t('loc.placeLine', {
+                    lat: g.lat.toFixed(4),
+                    lng: g.lng.toFixed(4),
+                    r: g.radiusMeters,
+                    notify: t(
+                      g.notifyOn.length === 2 ? 'loc.notifyBoth' : g.notifyOn[0] === 'enter' ? 'loc.notifyEnter' : g.notifyOn[0] === 'exit' ? 'loc.notifyExit' : 'loc.notifyNone',
+                    ),
+                  })}
                 </Body>
               </View>
               <Button
-                label="Remove"
-                accessibilityLabel={`Remove place ${g.name}`}
+                label={t('common.remove')}
+                accessibilityLabel={t('loc.removeA11y', { name: g.name })}
                 variant="ghost"
                 onPress={() => setGeofences(loc.geofences.filter((x) => x.id !== g.id))}
               />
@@ -89,6 +101,7 @@ export function LocationTab({ childId }: { childId: string }) {
 }
 
 function GeofenceForm({ onAdd, defaultLat, defaultLng }: { onAdd: (g: Geofence) => void; defaultLat?: number; defaultLng?: number }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [lat, setLat] = useState(defaultLat != null ? defaultLat.toFixed(5) : '');
   const [lng, setLng] = useState(defaultLng != null ? defaultLng.toFixed(5) : '');
@@ -100,11 +113,11 @@ function GeofenceForm({ onAdd, defaultLat, defaultLng }: { onAdd: (g: Geofence) 
   const submit = () => {
     const candidate = { id: newId(), name: name.trim(), lat: Number(lat), lng: Number(lng), radiusMeters: Number(radius), notifyOn };
     const r = GeofenceSchema.safeParse(candidate);
-    if (!candidate.name) return setError('Give the place a name.');
+    if (!candidate.name) return setError(t('loc.errName'));
     if (!r.success || Number.isNaN(candidate.lat) || Number.isNaN(candidate.lng) || lat === '' || lng === '')
-      return setError('Check the coordinates (latitude −90 to 90, longitude −180 to 180) and radius.');
-    if (candidate.radiusMeters < 50 || candidate.radiusMeters > 5000) return setError('Radius must be 50–5000 metres.');
-    if (notifyOn.length === 0) return setError('Choose arrive, leave, or both.');
+      return setError(t('loc.errCoords'));
+    if (candidate.radiusMeters < 50 || candidate.radiusMeters > 5000) return setError(t('loc.errRadius'));
+    if (notifyOn.length === 0) return setError(t('loc.errNotify'));
     onAdd(r.data);
     setName('');
     setError(null);
@@ -112,29 +125,29 @@ function GeofenceForm({ onAdd, defaultLat, defaultLng }: { onAdd: (g: Geofence) 
 
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm }}>
-      <Body style={{ fontWeight: '700', marginBottom: space.sm }}>Add a place</Body>
-      <Field label="Place name" value={name} onChangeText={setName} placeholder="School, Grandma's…" />
+      <Body style={{ fontWeight: '700', marginBottom: space.sm }}>{t('loc.add')}</Body>
+      <Field label={t('loc.name')} value={name} onChangeText={setName} placeholder={t('loc.namePh')} />
       <Row style={{ alignItems: 'flex-start' }}>
         <View style={{ flexGrow: 1, flexBasis: 140 }}>
-          <Field label="Latitude" value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation" />
+          <Field label={t('loc.lat')} value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation" />
         </View>
         <View style={{ flexGrow: 1, flexBasis: 140 }}>
-          <Field label="Longitude" value={lng} onChangeText={setLng} keyboardType="numbers-and-punctuation" />
+          <Field label={t('loc.lng')} value={lng} onChangeText={setLng} keyboardType="numbers-and-punctuation" />
         </View>
         <View style={{ flexGrow: 1, flexBasis: 120 }}>
-          <Field label="Radius (m)" value={radius} onChangeText={setRadius} keyboardType="number-pad" />
+          <Field label={t('loc.radius')} value={radius} onChangeText={setRadius} keyboardType="number-pad" />
         </View>
       </Row>
       <Row>
-        <Chip label="Notify on arrive" selected={notifyOn.includes('enter')} onPress={() => toggle('enter')} />
-        <Chip label="Notify on leave" selected={notifyOn.includes('exit')} onPress={() => toggle('exit')} />
+        <Chip label={t('loc.onArrive')} selected={notifyOn.includes('enter')} onPress={() => toggle('enter')} />
+        <Chip label={t('loc.onLeave')} selected={notifyOn.includes('exit')} onPress={() => toggle('exit')} />
       </Row>
       {error ? (
         <Body style={{ color: colors.danger, marginTop: space.sm }} >
           {error}
         </Body>
       ) : null}
-      <Button label="Add place" variant="secondary" onPress={submit} style={{ marginTop: space.sm }} />
+      <Button label={t('loc.addBtn')} variant="secondary" onPress={submit} style={{ marginTop: space.sm }} />
     </View>
   );
 }

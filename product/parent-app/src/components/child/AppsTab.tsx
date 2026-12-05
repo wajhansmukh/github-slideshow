@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { AppRule, Platform } from '../../api';
 import { PLATFORMS } from '../../api';
-import { PLATFORM_LABELS } from '../../domain/format';
 import { NEW_APPS_WILDCARD } from '../../domain/presets';
-import { formatMinutes, localDateKey } from '../../domain/usage';
-import { useActivity, useAnswerRequest, useDevices, usePendingRequests } from '../../state/queries';
+import { dateKeyInZone } from '../../domain/timezone';
+import { useI18n } from '../../i18n';
+import { useActivity, useAnswerRequest, useChildTimeZone, useDevices, usePendingRequests } from '../../state/queries';
 import { Body, Button, Card, Field, H2, Loading, Row, Segmented, ToggleRow } from '../../ui/components';
 import { colors, space } from '../../ui/theme';
 import { usePolicyEditor } from './usePolicyEditor';
@@ -13,7 +13,9 @@ import { usePolicyEditor } from './usePolicyEditor';
 type Action = AppRule['action'];
 
 export function AppsTab({ childId }: { childId: string }) {
+  const { t } = useI18n();
   const { policy, save } = usePolicyEditor(childId);
+  const tz = useChildTimeZone(childId);
   const activity = useActivity(childId, 7).data;
   const devices = useDevices(childId).data ?? [];
   const pending = (usePendingRequests().data ?? []).filter((r) => r.childId === childId && r.kind === 'unblock_app');
@@ -26,7 +28,7 @@ export function AppsTab({ childId }: { childId: string }) {
     return set.size ? [...set] : [...PLATFORMS];
   }, [devices]);
 
-  const today = localDateKey();
+  const today = dateKeyInZone(new Date(), tz);
   const apps = useMemo(() => {
     const map = new Map<string, { appId: string; name: string; platform: Platform; minutesToday: number; rule?: AppRule }>();
     const platformOf = (deviceId?: string) => devices.find((d) => d.id === deviceId)?.platform ?? childPlatforms[0];
@@ -78,27 +80,27 @@ export function AppsTab({ childId }: { childId: string }) {
   return (
     <View style={{ gap: space.md }}>
       <Card>
-        <H2>New apps</H2>
+        <H2>{t('apps.newApps')}</H2>
         <ToggleRow
-          label="New apps need my approval"
-          description="Newly installed apps stay blocked until you approve them here or in Requests."
+          label={t('apps.approvalToggle')}
+          description={t('apps.approvalHint')}
           value={approvalOn}
           onValueChange={setApproval}
         />
-        {pending.length === 0 ? <Body muted>No apps waiting for approval.</Body> : null}
+        {pending.length === 0 ? <Body muted>{t('apps.noPending')}</Body> : null}
         {pending.map((r) => (
           <View key={r.id} style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm, gap: space.xs }}>
-            <Body style={{ fontWeight: '700' }}>{r.target ?? 'Unknown app'}</Body>
+            <Body style={{ fontWeight: '700' }}>{r.target ?? t('apps.unknownApp')}</Body>
             {r.message ? <Body muted>“{r.message}”</Body> : null}
             <Row>
               <Button
-                label="Approve"
-                accessibilityLabel={`Approve ${r.target}`}
+                label={t('common.approve')}
+                accessibilityLabel={t('apps.approveA11y', { app: r.target ?? '' })}
                 onPress={() => answer.mutate({ request: r, approved: true })}
               />
               <Button
-                label="Keep blocked"
-                accessibilityLabel={`Keep ${r.target} blocked`}
+                label={t('apps.keepBlocked')}
+                accessibilityLabel={t('apps.keepBlockedA11y', { app: r.target ?? '' })}
                 variant="secondary"
                 onPress={() => answer.mutate({ request: r, approved: false })}
               />
@@ -108,9 +110,9 @@ export function AppsTab({ childId }: { childId: string }) {
       </Card>
 
       <Card>
-        <H2>Apps</H2>
-        <Body muted>Apps used in the last 7 days, plus any you've set a rule for. Apps without a rule are allowed.</Body>
-        {apps.length === 0 ? <Body muted>No app activity yet.</Body> : null}
+        <H2>{t('apps.title')}</H2>
+        <Body muted>{t('apps.intro')}</Body>
+        {apps.length === 0 ? <Body muted>{t('apps.noActivity')}</Body> : null}
         {apps.map((a) => (
           <AppRow
             key={`${a.platform}:${a.appId}`}
@@ -125,22 +127,22 @@ export function AppsTab({ childId }: { childId: string }) {
       </Card>
 
       <Card>
-        <H2>Add a rule for an app</H2>
+        <H2>{t('apps.addTitle')}</H2>
         <Field
-          label="App ID"
+          label={t('apps.appId')}
           value={newApp}
           onChangeText={setNewApp}
           autoCapitalize="none"
-          hint="Android/Fire package name (com.example.app), iOS bundle ID, or Windows .exe name."
+          hint={t('apps.appIdHint')}
         />
         <Segmented
-          label="Platform"
+          label={t('apps.platform')}
           value={newPlatform}
           onChange={setNewPlatform}
-          options={PLATFORMS.map((p) => ({ value: p, label: PLATFORM_LABELS[p] }))}
+          options={PLATFORMS.map((p) => ({ value: p, label: t(`platform.${p}`) }))}
         />
         <Button
-          label="Block this app"
+          label={t('apps.blockThis')}
           variant="secondary"
           disabled={!newApp.trim()}
           onPress={() => {
@@ -168,34 +170,35 @@ function AppRow({
   rule?: AppRule;
   onChange: (patch: Partial<AppRule> | null) => void;
 }) {
+  const { t, minutes } = useI18n();
   const action: Action = rule?.action ?? 'allow';
   const [limitText, setLimitText] = useState(String(rule?.dailyLimitMinutes ?? 30));
   const limitNum = Number(limitText);
-  const limitErr = !Number.isInteger(limitNum) || limitNum < 1 || limitNum > 1440 ? 'Enter 1–1440 minutes.' : null;
+  const limitErr = !Number.isInteger(limitNum) || limitNum < 1 || limitNum > 1440 ? t('apps.limitErr') : null;
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm, gap: space.xs }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Body style={{ fontWeight: '700' }}>{name}</Body>
         <Body muted>
-          {PLATFORM_LABELS[platform]} · {formatMinutes(Math.round(minutesToday))} today
+          {t('apps.today', { platform: t(`platform.${platform}`), d: minutes(minutesToday) })}
         </Body>
       </Row>
       {name !== appId ? <Body muted>{appId}</Body> : null}
       <Segmented
-        label={`Rule for ${name}`}
+        label={t('apps.ruleA11y', { app: name })}
         value={action}
         onChange={(a) => onChange(a === 'allow' && !rule?.requiresApproval ? null : { action: a })}
         options={[
-          { value: 'allow', label: 'Allow' },
-          { value: 'limit', label: 'Time limit' },
-          { value: 'block', label: 'Block' },
+          { value: 'allow', label: t('apps.allow') },
+          { value: 'limit', label: t('apps.limit') },
+          { value: 'block', label: t('apps.block') },
         ]}
       />
       {action === 'limit' ? (
         <Row style={{ alignItems: 'flex-end' }}>
           <View style={{ flexGrow: 1, flexBasis: 160 }}>
             <Field
-              label={`Daily limit for ${name} (minutes)`}
+              label={t('apps.limitLabel', { app: name })}
               value={limitText}
               onChangeText={setLimitText}
               keyboardType="number-pad"
@@ -204,7 +207,7 @@ function AppRow({
             />
           </View>
           <Button
-            label="Save"
+            label={t('common.save')}
             variant="secondary"
             disabled={!!limitErr || limitNum === rule?.dailyLimitMinutes}
             onPress={() => onChange({ action: 'limit', dailyLimitMinutes: limitNum })}

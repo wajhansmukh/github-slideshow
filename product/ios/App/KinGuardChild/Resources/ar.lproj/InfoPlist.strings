@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "KinGuard";
+"NSLocationWhenInUseUsageDescription" = "يشارك KinGuard موقع هذا الـ iPhone مع والديك عندما يفعّلان مشاركة الموقع.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "يشارك KinGuard موقع هذا الـ iPhone مع والديك، بما في ذلك تنبيهات الوصول والمغادرة للأماكن التي يختارانها، حتى عندما يكون التطبيق مغلقًا. يمكنك رؤية ذلك في التطبيق في أي وقت.";

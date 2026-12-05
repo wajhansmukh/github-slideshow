@@ -2,11 +2,13 @@ import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { usePolicy, useSetPaused } from '../state/queries';
 import { colors, radius, space } from '../ui/theme';
+import { useI18n } from '../i18n';
 
 /** Big, unmistakable "Pause all devices" control. Optimistic with rollback (see useSetPaused). */
 export function PauseToggle({ childId, childName }: { childId: string; childName: string }) {
   const policy = usePolicy(childId).data;
   const setPaused = useSetPaused(childId);
+  const { t } = useI18n();
   const paused = !!policy?.paused;
   const disabled = !policy;
   const toggle = () => {
@@ -18,15 +20,15 @@ export function PauseToggle({ childId, childName }: { childId: string; childName
       onPress={toggle}
       disabled={disabled}
       accessibilityRole="switch"
-      accessibilityLabel={`Pause all of ${childName}'s devices`}
-      accessibilityHint={paused ? 'Devices are locked now. Turn off to unlock them.' : 'Locks every device right away.'}
+      accessibilityLabel={t('pause.a11y', { name: childName })}
+      accessibilityHint={t(paused ? 'pause.hintOn' : 'pause.hint')}
       accessibilityState={{ checked: paused, disabled, busy: setPaused.isPending }}
       style={[styles.box, paused ? styles.paused : styles.running]}
     >
       <View style={{ flex: 1 }}>
-        <Text style={[styles.title, paused && { color: '#FFFFFF' }]}>{paused ? 'Paused: devices locked' : 'Pause all devices'}</Text>
+        <Text style={[styles.title, paused && { color: '#FFFFFF' }]}>{t(paused ? 'pause.titleOn' : 'pause.title')}</Text>
         <Text style={[styles.sub, paused && { color: '#FFFFFF' }]}>
-          {paused ? 'Online devices lock within seconds. Tap to unlock.' : 'Locks every device right away, even offline ones when they reconnect.'}
+          {t(paused ? 'pause.subOn' : 'pause.sub')}
         </Text>
       </View>
       <Switch

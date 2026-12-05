@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Minimal accessibility footprint for Play's Accessibility API policy:
+   - only TYPE_WINDOW_STATE_CHANGED events (which app/activity is in front)
+   - canRetrieveWindowContent=false: we never read on-screen text, input fields or messages
+   - isAccessibilityTool=false: we are not an assistive tool; Play requires the prominent
+     disclosure + consent shown in PermissionsActivity before the user enables the service.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/accessibility_description"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="100" />

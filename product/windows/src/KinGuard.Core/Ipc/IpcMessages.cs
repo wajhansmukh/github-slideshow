@@ -65,29 +65,24 @@ public sealed record StatusMessage
     public string? NextScheduleName { get; init; }
     public DateTimeOffset? NextScheduleStart { get; init; }
     public long PolicyVersion { get; init; }
+    public string? ChildDisplayName { get; init; }
+    /// <summary>IANA/Windows id of the zone "today" is evaluated in (Child.timeZone, default Asia/Dubai).</summary>
+    public string TimeZone { get; init; } = "UTC";
     public bool WebFilteringActive { get; init; }
-    /// <summary>Plain-language list of what is monitored on this PC, shown in the tray's "What is monitored" window.</summary>
-    public IReadOnlyList<string> MonitoringDisclosure { get; init; } = Array.Empty<string>();
 }
 
-/// <summary>Kind: "app" | "site" | "lock". Reason is human readable ("Bedtime", "Daily limit reached", …).</summary>
-public sealed record BlockedMessage(string Kind, string? Target, string Reason, bool CanRequest);
+/// <summary>
+/// Kind: "app" | "site" | "lock". ReasonKey is a <see cref="Localization.Strings"/> key (e.g. "reason_schedule") and
+/// ReasonArg its optional {0} argument, so the tray renders it in the child's language (English/Arabic, RTL).
+/// </summary>
+public sealed record BlockedMessage(string Kind, string? Target, string ReasonKey, string? ReasonArg, bool CanRequest);
 
-public sealed record WarningMessage(int MinutesLeft, string Reason);
+public sealed record WarningMessage(int MinutesLeft, string ReasonKey);
 
 public sealed record RequestAnsweredMessage(string Kind, bool Approved, int? Minutes, string? Target);
 
 public static class Disclosure
 {
-    /// <summary>Single source of truth for the first-run disclosure and "What is monitored" text.</summary>
-    public static readonly IReadOnlyList<string> Lines = new[]
-    {
-        "Which apps you use and for how long (app names only).",
-        "Which websites you visit (website names only — never full addresses, searches or page content).",
-        "Screen-time limits, bedtime and school schedules set by your parent.",
-        "Blocked apps and websites chosen by your parent.",
-        "Attempts to turn off or get around KinGuard (your parent is alerted).",
-        "KinGuard never records keystrokes, screenshots, messages, passwords or your camera/microphone.",
-        "This icon stays in the taskbar whenever KinGuard is active. You can ask for more time from it.",
-    };
+    /// <summary>English disclosure lines (see <see cref="Localization.Strings.DisclosureLines"/> for Arabic).</summary>
+    public static IReadOnlyList<string> Lines => Localization.Strings.DisclosureLines("en");
 }

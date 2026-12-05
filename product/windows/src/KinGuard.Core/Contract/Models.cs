@@ -84,6 +84,8 @@ public sealed record Child
     public string DisplayName { get; init; } = "";
     public int BirthYear { get; init; }
     public string AgeBand { get; init; } = AgeBands.From8To12;
+    /// <summary>v1.1: IANA zone in which "today" (budgets, bonus, schedules) is evaluated.</summary>
+    public string? TimeZone { get; init; }
 }
 
 public sealed record Device
@@ -113,6 +115,11 @@ public sealed record Policy
     public WebPolicy Web { get; init; } = new();
     public LocationPolicy Location { get; init; } = new();
     public int BonusMinutesToday { get; init; }
+    /// <summary>
+    /// Optional extension (not in CONTRACT v1.1): Child.timeZone echoed on the policy so devices learn it
+    /// without a parent-JWT call. Ignored when absent. See CONTRACT-NOTES.md.
+    /// </summary>
+    public string? TimeZone { get; init; }
 
     /// <summary>Policy used before pairing completes / when nothing is stored: nothing is restricted.</summary>
     public static Policy Empty { get; } = new();

@@ -12,6 +12,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { colors, MIN_TOUCH, radius, space } from './theme';
+import { useI18n } from '../i18n';
 
 /** Scrollable page with a max width so the web dashboard stays readable. */
 export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
@@ -140,7 +141,7 @@ export function ToggleRow({
       accessibilityState={{ checked: value, disabled: !!disabled }}
       style={styles.toggleRow}
     >
-      <View style={{ flex: 1, paddingRight: space.md }}>
+      <View style={{ flex: 1, paddingEnd: space.md }}>
         <Text style={styles.body}>{label}</Text>
         {description ? <Text style={styles.hint}>{description}</Text> : null}
       </View>
@@ -241,7 +242,9 @@ export function Row({ children, style }: { children: React.ReactNode; style?: Vi
   return <View style={[{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }, style]}>{children}</View>;
 }
 
-export function Loading({ label = 'Loading' }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
+  const { t } = useI18n();
+  label = label ?? t('common.loading');
   return (
     <View style={{ padding: space.lg, alignItems: 'center' }} accessibilityLabel={label}>
       <ActivityIndicator color={colors.primary} />
@@ -250,12 +253,13 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useI18n();
   return (
     <Card style={{ backgroundColor: colors.dangerSoft, borderColor: colors.danger }}>
       <Text style={[styles.body, { color: colors.danger }]} accessibilityRole="alert">
-        {(error as Error)?.message ?? 'Something went wrong.'}
+        {(error as Error)?.message ?? t('common.somethingWrong')}
       </Text>
-      {onRetry ? <Button label="Try again" variant="secondary" onPress={onRetry} style={{ marginTop: space.sm }} /> : null}
+      {onRetry ? <Button label={t('common.tryAgain')} variant="secondary" onPress={onRetry} style={{ marginTop: space.sm }} /> : null}
     </Card>
   );
 }
@@ -327,3 +331,33 @@ export const styles = StyleSheet.create({
   meterTrack: { height: 12, borderRadius: 6, backgroundColor: '#E5E7EB', overflow: 'hidden' },
   meterFill: { height: 12, borderRadius: 6 },
 });
+
+/** Checkbox row with the whole row as touch target. */
+export function CheckRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Pressable
+      onPress={() => onChange(!checked)}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, minHeight: MIN_TOUCH, paddingVertical: space.xs }}
+    >
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          marginTop: 1,
+          borderRadius: 4,
+          borderWidth: 2,
+          borderColor: checked ? colors.primary : colors.muted,
+          backgroundColor: checked ? colors.primary : colors.surface,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {checked ? <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15, lineHeight: 18 }}>✓</Text> : null}
+      </View>
+      <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
+    </Pressable>
+  );
+}

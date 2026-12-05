@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, space } from '../ui/theme';
+import { tNow } from '../i18n';
 
 type Kind = 'info' | 'error';
 interface Toast {
@@ -39,7 +40,7 @@ export function ToastHost() {
           onPress={() => setToasts((cur) => cur.filter((x) => x.id !== t.id))}
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          accessibilityHint="Tap to dismiss"
+          accessibilityHint={tNow('common.tapToDismiss')}
           style={[styles.toast, t.kind === 'error' ? styles.error : styles.info]}
         >
           <Text style={styles.text}>{t.message}</Text>

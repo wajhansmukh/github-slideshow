@@ -55,6 +55,8 @@ export const ChildSchema = z.object({
   displayName: z.string(),
   birthYear: z.number().int(),
   ageBand: AgeBandSchema,
+  /** Contract v1.1: IANA zone; "today" and schedules are evaluated here. Missing = UTC. */
+  timeZone: z.string().nullish(),
 });
 export type Child = z.infer<typeof ChildSchema>;
 
@@ -142,7 +144,7 @@ export const AlertSchema = z.object({
 });
 export type Alert = z.infer<typeof AlertSchema>;
 
-/** Not fully specified by the contract — see CONTRACT-NOTES.md §Request. */
+/** Contract v1.1 Request entity. */
 export const RequestKindSchema = z.enum(['more_time', 'unblock_app', 'unblock_site']);
 export const ChildRequestSchema = z.object({
   id,
@@ -153,6 +155,7 @@ export const ChildRequestSchema = z.object({
   minutes: z.number().int().nonnegative().nullish(),
   message: z.string().nullish(),
   status: z.enum(['pending', 'approved', 'denied']),
+  answeredMinutes: z.number().int().nonnegative().nullish(),
   createdAt: isoTime,
   answeredAt: isoTime.nullish(),
 });

@@ -7,6 +7,16 @@ using PolicyModel = KinGuard.Core.Contract.Policy;
 
 namespace KinGuard.Core.Agent;
 
+/// <summary>Device-local configuration (installer / registry), not synced from the server.</summary>
+public sealed record AgentOptions
+{
+    /// <summary>Zone used when the server hasn't told us Child.timeZone. UAE launch default; contract says UTC — see CONTRACT-NOTES.md.</summary>
+    public string? DefaultTimeZone { get; init; } = TimeZones.LaunchDefault;
+    /// <summary>Tests only: force a zone regardless of child/default.</summary>
+    public TimeZoneInfo? FixedTimeZone { get; init; }
+    public HardeningOptions Hardening { get; init; } = HardeningOptions.Default;
+}
+
 /// <summary>Result of handling a command: an ack to send over the socket (if any).</summary>
 public sealed record CommandResult(string? AckCommandId, bool StateChanged);
 
@@ -22,9 +32,10 @@ public sealed class AgentCore
     private readonly IAgentStateStore _store;
     private readonly IEventQueue _queue;
     private readonly ClockGuard _clock;
-    private readonly PolicyEngine _engine = new();
+    private readonly PolicyEngine _engine;
+    private readonly AgentOptions _options;
+    private (string? Id, TimeZoneInfo Zone)? _zoneCache;
     private readonly WebFilter _web;
-    private readonly TimeZoneInfo _tz;
     private readonly Dictionary<string, (DateTimeOffset At, bool Blocked)> _webVisitDedup = new(StringComparer.Ordinal);
     private AgentState _state;
 
@@ -35,17 +46,40 @@ public sealed class AgentCore
     /// <summary>Raised when an event should be uploaded promptly (tamper, request, policy_applied).</summary>
     public event Action? UrgentEventQueued;
 
-    public AgentCore(IAgentStateStore store, IEventQueue queue, ClockGuard clock, ICategoryLookup? categories = null, TimeZoneInfo? timeZone = null)
+    public AgentCore(IAgentStateStore store, IEventQueue queue, ClockGuard clock, ICategoryLookup? categories = null, AgentOptions? options = null)
     {
         _store = store;
         _queue = queue;
         _clock = clock;
         _web = new WebFilter(categories);
-        _tz = timeZone ?? TimeZoneInfo.Local;
+        _options = options ?? new AgentOptions();
+        _engine = new PolicyEngine(_options.Hardening);
         _state = store.Load();
     }
 
     public DateTimeOffset Now => _clock.TrustedUtcNow;
+
+    /// <summary>Zone in which "today" is evaluated: Child.timeZone → configured default (Asia/Dubai) → UTC.</summary>
+    public TimeZoneInfo Zone
+    {
+        get
+        {
+            lock (_gate) return _tz;
+        }
+    }
+
+    private TimeZoneInfo _tz
+    {
+        get
+        {
+            if (_options.FixedTimeZone is { } fixedZone) return fixedZone;
+            var id = _state.ChildTimeZone ?? _state.Policy.TimeZone;
+            if (_zoneCache is { } c && c.Id == id) return c.Zone;
+            var zone = TimeZones.Resolve(id, _options.DefaultTimeZone);
+            _zoneCache = (id, zone);
+            return zone;
+        }
+    }
     public IEventQueue Queue => _queue;
 
     public AgentState Snapshot()
@@ -54,6 +88,8 @@ public sealed class AgentCore
         {
             DeviceId = _state.DeviceId,
             ChildId = _state.ChildId,
+            ChildDisplayName = _state.ChildDisplayName,
+            ChildTimeZone = _state.ChildTimeZone,
             Policy = _state.Policy,
             Overrides = _state.Overrides,
             Usage = _state.Usage.Clone(),
@@ -72,9 +108,11 @@ public sealed class AgentCore
         {
             _state.DeviceId = pair.DeviceId;
             _state.ChildId = pair.ChildId;
+            _state.ChildDisplayName = pair.ChildDisplayName;
+            _state.ChildTimeZone = pair.TimeZone ?? pair.Policy.TimeZone;
             _state.Policy = pair.Policy;
             _state.Overrides = new AgentOverrides();
-            Enqueue(Contract.Events.PolicyApplied(pair.DeviceId, Now, pair.Policy.Version), urgent: false);
+            Enqueue(DeviceEvents.PolicyApplied(pair.DeviceId, Now, pair.Policy.Version), urgent: false);
             Persist();
         }
         Changed();
@@ -189,15 +227,19 @@ public sealed class AgentCore
     private bool ApplyPolicyLocked(PolicyModel policy)
     {
         var changed = policy.Version > _state.Policy.Version;
-        if (changed) _state.Policy = policy;
+        if (changed)
+        {
+            _state.Policy = policy;
+            if (!string.IsNullOrWhiteSpace(policy.TimeZone)) _state.ChildTimeZone = policy.TimeZone;
+        }
         if (_state.DeviceId is { } id)
-            Enqueue(Contract.Events.PolicyApplied(id, Now, _state.Policy.Version), urgent: true);
+            Enqueue(DeviceEvents.PolicyApplied(id, Now, _state.Policy.Version), urgent: true);
         return changed;
     }
 
     private bool ApplyRequestAnswerLocked(RequestAnswerData ans, DateTimeOffset now)
     {
-        _state.Overrides.PendingRequests.Remove(ans.RequestId, out var pending);
+        var pending = ResolvePendingLocked(ans);
         if (!ans.Approved) return pending is not null;
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, _tz).DateTime);
@@ -208,7 +250,9 @@ public sealed class AgentCore
                 var minutes = ans.Minutes ?? pending?.Minutes ?? 15;
                 if (minutes <= 0) return false;
                 if (_state.Overrides.TimeGrants.Any(g => g.RequestId == ans.RequestId)) return false;
-                _state.Overrides.TimeGrants.Add(new TimeGrant(ans.RequestId, minutes, today, now));
+                // Backend pushes policy_update (bonus folded in) BEFORE request_answer, so supersede by any policy updated
+                // after the request was made, not after the answer arrived.
+                _state.Overrides.TimeGrants.Add(new TimeGrant(ans.RequestId, minutes, today, pending?.CreatedAt ?? now));
                 return true;
 
             case RequestKinds.UnblockApp when !string.IsNullOrEmpty(pending?.Target):
@@ -221,6 +265,25 @@ public sealed class AgentCore
                 // unblock_site: the parent adds the domain to allowDomains server-side and pushes a policy_update.
                 return pending is not null;
         }
+    }
+
+    /// <summary>
+    /// The backend's requestId is its own UUID, not our event id, so: try requestId, then the optional eventId
+    /// extension, then fall back to the oldest pending request whose kind fits the answer (minutes ⇒ more_time first).
+    /// </summary>
+    private PendingRequest? ResolvePendingLocked(RequestAnswerData ans)
+    {
+        var pr = _state.Overrides.PendingRequests;
+        foreach (var key in new[] { ans.RequestId, ans.EventId })
+            if (key is not null && pr.Remove(key, out var direct)) return direct;
+        if (pr.Count == 0) return null;
+        var ordered = pr.OrderBy(kv => kv.Value.CreatedAt).ToList();
+        var pick = ans.Minutes is > 0
+            ? ordered.FirstOrDefault(kv => kv.Value.Kind == RequestKinds.MoreTime)
+            : ordered.FirstOrDefault(kv => kv.Value.Kind != RequestKinds.MoreTime);
+        if (pick.Key is null) pick = ordered[0];
+        pr.Remove(pick.Key);
+        return pick.Value;
     }
 
     // ---------------------------------------------------------------- inputs from the platform layer
@@ -251,7 +314,7 @@ public sealed class AgentCore
     {
         if (_state.DeviceId is not { } id) return;
         foreach (var (app, mins) in ledger.TakeUnreported())
-            Enqueue(Contract.Events.AppUsage(id, Now, app, mins, ledger.Date), urgent: false);
+            Enqueue(DeviceEvents.AppUsage(id, Now, app, mins, ledger.Date), urgent: false);
     }
 
     public void RecordWebVisit(WebDecision decision)
@@ -268,7 +331,7 @@ public sealed class AgentCore
             if (_webVisitDedup.Count > 5000)
                 foreach (var k in _webVisitDedup.Where(kv => now - kv.Value.At > WebVisitDedupWindow).Select(kv => kv.Key).ToList())
                     _webVisitDedup.Remove(k);
-            Enqueue(Contract.Events.WebVisit(id, now, decision.Domain, decision.Category, decision.Blocked), urgent: false);
+            Enqueue(DeviceEvents.WebVisit(id, now, decision.Domain, decision.Category, decision.Blocked), urgent: false);
         }
     }
 
@@ -277,7 +340,7 @@ public sealed class AgentCore
         lock (_gate)
         {
             if (_state.DeviceId is not { } id) return;
-            Enqueue(Contract.Events.Tamper(id, Now, kind, detail), urgent: true);
+            Enqueue(DeviceEvents.Tamper(id, Now, kind, detail), urgent: true);
         }
         RaiseUrgentIfPending();
     }
@@ -287,7 +350,7 @@ public sealed class AgentCore
         lock (_gate)
         {
             if (_state.DeviceId is not { } id) return;
-            Enqueue(Contract.Events.AppInstalled(id, Now, AppIds.ToExeName(appId), appName), urgent: false);
+            Enqueue(DeviceEvents.AppInstalled(id, Now, AppIds.ToExeName(appId), appName), urgent: false);
         }
     }
 
@@ -296,7 +359,7 @@ public sealed class AgentCore
         lock (_gate)
         {
             if (_state.DeviceId is not { } id) return;
-            Enqueue(Contract.Events.Heartbeat(id, Now, batteryPct, _state.Policy.Version), urgent: false);
+            Enqueue(DeviceEvents.Heartbeat(id, Now, batteryPct, _state.Policy.Version), urgent: false);
             _state.LastTrustedUtc = _clock.LastTrustedUtc;
             Persist();
         }
@@ -310,7 +373,7 @@ public sealed class AgentCore
         {
             if (_state.DeviceId is not { } id) return null;
             if (message is { Length: > 500 }) message = message[..500];
-            var e = Contract.Events.Request(id, Now, kind, target, minutes, message);
+            var e = DeviceEvents.Request(id, Now, kind, target, minutes, message);
             eventId = e.Id;
             _state.Overrides.PendingRequests[e.Id] = new PendingRequest(kind, target, minutes, Now);
             Enqueue(e, urgent: true);

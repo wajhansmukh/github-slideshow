@@ -27,7 +27,12 @@ data class CommandAck(val commandId: String)
 
 @Serializable data class PolicyUpdateData(val policy: Policy)
 @Serializable data class LockNowData(val until: String? = null)
-@Serializable data class RequestAnswerData(val requestId: String, val approved: Boolean, val minutes: Int? = null)
+/**
+ * `requestId` is the server's Request.id. The backend generates it, so it is NOT the id of the
+ * `request` Event the device sent. [eventId] is a proposed additive field that lets the device
+ * map the answer to its own pending request (see CONTRACT-NOTES.md).
+ */
+@Serializable data class RequestAnswerData(val requestId: String, val approved: Boolean, val minutes: Int? = null, val eventId: String? = null)
 
 /** Typed view of a [Command]; [Unknown] keeps the agent forward compatible. */
 sealed interface ParsedCommand {

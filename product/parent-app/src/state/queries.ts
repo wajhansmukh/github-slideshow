@@ -1,7 +1,10 @@
-import { QueryClient, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
+import type { NewChildInput } from '../api';
 import type { Alert, Child, ChildRequest, Device, Policy, PolicyInput } from '../api';
 import { notify } from './toast';
+import { tNow } from '../i18n';
+import { rangeForDaysInZone, resolveTimeZone } from '../domain/timezone';
 
 export const qk = {
   children: ['children'] as const,
@@ -37,31 +40,19 @@ export const usePolicy = (childId: string) =>
 export const useDevices = (childId: string) =>
   useQuery({ queryKey: qk.devices(childId), queryFn: () => api.listDevices(childId), enabled: !!childId });
 
-function rangeForDays(days: number) {
-  const now = new Date();
-  const start = new Date(now);
-  start.setDate(start.getDate() - (days - 1));
-  start.setHours(0, 0, 0, 0);
-  return { from: start.toISOString(), to: now.toISOString() };
+/** The child's time zone (contract v1.1); missing = UTC. */
+export function useChildTimeZone(childId: string): string {
+  return resolveTimeZone(useChild(childId)?.timeZone);
 }
 
 /** Activity for the last `days` days (1 = today only). */
-export const useActivity = (childId: string, days = 1) =>
-  useQuery({
+export function useActivity(childId: string, days = 1) {
+  const tz = useChildTimeZone(childId);
+  return useQuery({
     queryKey: qk.activity(childId, days),
-    queryFn: () => api.getActivity(childId, rangeForDays(days)),
+    queryFn: () => api.getActivity(childId, rangeForDaysInZone(days, tz)),
     enabled: !!childId,
     staleTime: 60_000,
-  });
-
-/** Today's activity for many children at once (family home). */
-export function useTodayActivityMany(childIds: string[]) {
-  return useQueries({
-    queries: childIds.map((id) => ({
-      queryKey: qk.activity(id, 1),
-      queryFn: () => api.getActivity(id, rangeForDays(1)),
-      staleTime: 60_000,
-    })),
   });
 }
 
@@ -92,7 +83,7 @@ export function useUpdatePolicy(childId: string) {
     },
     onError: (err, _next, ctx) => {
       if (ctx?.prev) qc.setQueryData(qk.policy(childId), ctx.prev);
-      notify(`Couldn't save: ${(err as Error).message}. Your change was undone.`, 'error');
+      notify(tNow('err.save', { msg: (err as Error).message }), 'error');
     },
     onSuccess: (saved) => {
       qc.setQueryData(qk.policy(childId), saved);
@@ -113,7 +104,7 @@ export function useSetPaused(childId: string) {
     },
     onError: (err, paused, ctx) => {
       if (ctx?.prev) qc.setQueryData(qk.policy(childId), ctx.prev);
-      notify(`Couldn't ${paused ? 'pause' : 'resume'} devices: ${(err as Error).message}`, 'error');
+      notify(tNow(paused ? 'err.pause' : 'err.resume', { msg: (err as Error).message }), 'error');
     },
     onSettled: () => qc.invalidateQueries({ queryKey: qk.policy(childId) }),
   });
@@ -122,7 +113,7 @@ export function useSetPaused(childId: string) {
 export function useCreateChild() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { displayName: string; birthYear: number }) => api.createChild(input),
+    mutationFn: (input: NewChildInput) => api.createChild(input),
     onSuccess: (child) => {
       qc.setQueryData<Child[]>(qk.children, (old) => [...(old ?? []), child]);
     },
@@ -142,10 +133,10 @@ export function useAnswerRequest() {
     },
     onError: (err, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(qk.requests, ctx.prev);
-      notify(`Couldn't send your answer: ${(err as Error).message}`, 'error');
+      notify(tNow('err.answer', { msg: (err as Error).message }), 'error');
     },
     onSuccess: (_r, { request, approved }) => {
-      notify(approved ? 'Approved. Their device updates in a few seconds.' : 'Request declined.', 'info');
+      notify(tNow(approved ? 'rq.approved' : 'rq.declined'), 'info');
       qc.invalidateQueries({ queryKey: qk.policy(request.childId) });
     },
   });
@@ -168,9 +159,9 @@ export function useCancelSubscription() {
     mutationFn: () => api.cancelSubscription(),
     onSuccess: (s) => {
       if (s) qc.setQueryData(qk.subscription, s);
-      notify(s ? 'Subscription canceled. No further charges.' : 'Billing is not connected yet.', 'info');
+      notify(tNow(s ? 'sub.canceledToast' : 'sub.notConnectedToast'), 'info');
     },
-    onError: (err) => notify(`Couldn't cancel: ${(err as Error).message}`, 'error'),
+    onError: (err) => notify(tNow('err.cancel', { msg: (err as Error).message }), 'error'),
   });
 }
 

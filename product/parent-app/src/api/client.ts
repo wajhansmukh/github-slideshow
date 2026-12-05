@@ -47,21 +47,45 @@ export interface RealtimeHandlers {
   onStatus?: (status: RealtimeStatus) => void;
 }
 
+/**
+ * POST /children body. `timeZone` is contract v1.1 Child.timeZone; sending it on
+ * create is our assumption (CONTRACT-NOTES.md). `parentalConsent` is not in the
+ * contract (UAE consent record, CONTRACT-NOTES.md) — backends may ignore it.
+ */
+export interface NewChildInput {
+  displayName: string;
+  birthYear: number;
+  timeZone?: string;
+  parentalConsent?: ParentalConsentRecord;
+}
+
+/** Verifiable-parental-consent record captured in the app (CONTRACT-NOTES.md §Consent). */
+export interface ParentalConsentRecord {
+  version: string;
+  acceptedAt: string;
+  guardianAttested: boolean;
+  locale: string;
+}
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+  displayName: string;
+  familyName: string;
+  /** Not in contract; additive field (CONTRACT-NOTES.md §Consent). */
+  parentalConsent?: ParentalConsentRecord;
+}
+
 /** Everything the UI needs. Implemented by HttpApiClient and MockApiClient. */
 export interface ApiClient {
   readonly mode: 'http' | 'mock';
   setToken(token: string | null): void;
 
-  register(input: {
-    email: string;
-    password: string;
-    displayName: string;
-    familyName: string;
-  }): Promise<RegisterResponse>;
+  register(input: RegisterInput): Promise<RegisterResponse>;
   login(input: { email: string; password: string }): Promise<LoginResponse>;
 
   listChildren(): Promise<Child[]>;
-  createChild(input: { displayName: string; birthYear: number }): Promise<Child>;
+  createChild(input: NewChildInput): Promise<Child>;
   getPolicy(childId: string): Promise<Policy>;
   putPolicy(childId: string, policy: PolicyInput | Policy): Promise<Policy>;
   lock(childId: string, until?: string): Promise<void>;
@@ -71,7 +95,7 @@ export interface ApiClient {
   getActivity(childId: string, range: { from: string; to: string }): Promise<Activity>;
 
   listAlerts(opts?: { unread?: boolean }): Promise<Alert[]>;
-  /** Not in contract — see CONTRACT-NOTES.md. Resolves false if the backend lacks it. */
+  /** Contract v1.1: POST /alerts/:id/read -> 204. Resolves false if an older backend lacks it. */
   markAlertRead(alertId: string): Promise<boolean>;
   listRequests(opts?: { status?: 'pending' | 'approved' | 'denied' }): Promise<ChildRequest[]>;
   answerRequest(requestId: string, answer: { approved: boolean; minutes?: number }): Promise<ChildRequest>;
@@ -162,7 +186,7 @@ export class HttpApiClient implements ApiClient {
     return parsed.data;
   }
 
-  register(input: { email: string; password: string; displayName: string; familyName: string }) {
+  register(input: RegisterInput) {
     return this.request('POST', '/auth/register', RegisterResponseSchema, input);
   }
   login(input: { email: string; password: string }) {
@@ -171,7 +195,7 @@ export class HttpApiClient implements ApiClient {
   listChildren() {
     return this.request('GET', '/children', z.array(ChildSchema));
   }
-  createChild(input: { displayName: string; birthYear: number }) {
+  createChild(input: NewChildInput) {
     return this.request('POST', '/children', ChildSchema, input);
   }
   getPolicy(childId: string) {

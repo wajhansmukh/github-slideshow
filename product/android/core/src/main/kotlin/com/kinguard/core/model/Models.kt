@@ -134,7 +134,28 @@ data class Policy(
     val web: WebPolicy = WebPolicy(),
     val location: LocationPolicy = LocationPolicy(),
     val bonusMinutesToday: Int = 0,
+    /**
+     * Child.timeZone (contract v1.1) if the server includes it in the policy. Not in the v1.x
+     * Policy schema; accepted additively. See [ChildZone].
+     */
+    val timeZone: String? = null,
 )
+
+/**
+ * Resolves the zone in which "today" (budgets, bonus minutes, schedules) is evaluated.
+ * Contract v1.1: Child.timeZone; v1.2: default "Asia/Dubai" (UAE launch market).
+ * Order: policy.timeZone -> timeZone from pairing -> Asia/Dubai. Invalid ids fall through.
+ * Deliberately NOT the device's own zone: a child changing the device time zone must not move
+ * bedtime or reset the daily budget.
+ */
+object ChildZone {
+    const val DEFAULT = "Asia/Dubai"
+
+    fun resolve(policyTimeZone: String?, pairedTimeZone: String?): java.time.ZoneId =
+        sequenceOf(policyTimeZone, pairedTimeZone, DEFAULT)
+            .filterNotNull()
+            .firstNotNullOf { id -> runCatching { java.time.ZoneId.of(id) }.getOrNull() }
+}
 
 @Serializable
 data class Device(
@@ -167,6 +188,10 @@ data class PairResponse(
     val deviceToken: String,
     val childId: String,
     val policy: Policy,
+    /** v1.1 */
+    val childDisplayName: String? = null,
+    /** Child.timeZone; proposed additive field (see CONTRACT-NOTES.md). */
+    val childTimeZone: String? = null,
 )
 
 @Serializable

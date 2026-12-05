@@ -36,8 +36,9 @@ public sealed class AgentOverrides
     }
 }
 
-/// <param name="GrantedAt">Trusted time the grant was received. A grant is superseded once a policy whose
-/// updatedAt is later than this arrives (the server is assumed to have folded it into bonusMinutesToday).</param>
+/// <param name="GrantedAt">Supersession basis: the time the originating request was created (or, if unknown, when the
+/// answer arrived). Any policy with updatedAt later than this is assumed to already include the grant in
+/// bonusMinutesToday (the backend folds approved more_time into the bonus and pushes policy_update first).</param>
 public sealed record TimeGrant(string RequestId, int Minutes, DateOnly Date, DateTimeOffset GrantedAt);
 
 public sealed record AppApproval(string AppId, DateTimeOffset ExpiresAt);

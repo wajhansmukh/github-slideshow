@@ -171,3 +171,37 @@ class CommandProcessorTest {
         assertEquals(s, KinJson.decodeFromString(DeviceState.serializer(), json))
     }
 }
+
+class RequestMatchingTest {
+    private val proc = CommandProcessor()
+    private val now = Fx.at("2026-12-04T12:00")
+
+    private fun answer(requestId: String, eventId: String? = null) = Command(
+        "cmd-$requestId", "request_answer", now.toString(),
+        buildJsonObject { put("requestId", requestId); put("approved", true); put("minutes", 10); if (eventId != null) put("eventId", eventId) },
+    )
+
+    @Test fun `server-generated requestId matches the single pending request`() {
+        val s = proc.recordRequest(DeviceState(policy()), "evt-1", EventData.Request(RequestKind.MORE_TIME, minutes = 30), now)
+        val t = proc.handle(s, answer("server-uuid"), now, Fx.ZONE)
+        assertEquals(10, t.state.grants.single().minutes)
+        assertTrue(t.state.pendingRequests.isEmpty())
+    }
+
+    @Test fun `eventId disambiguates multiple pending requests, otherwise ignored`() {
+        var s = proc.recordRequest(DeviceState(policy()), "evt-1", EventData.Request(RequestKind.MORE_TIME, minutes = 30), now)
+        s = proc.recordRequest(s, "evt-2", EventData.Request(RequestKind.UNBLOCK_SITE, target = "a.com"), now)
+        val ambiguous = proc.handle(s, answer("server-uuid"), now, Fx.ZONE)
+        assertTrue(ambiguous.state.grants.isEmpty())
+        assertEquals(2, ambiguous.state.pendingRequests.size)
+        val t = proc.handle(s, answer("server-uuid-2", eventId = "evt-2"), now, Fx.ZONE)
+        assertEquals(RequestKind.UNBLOCK_SITE, t.state.grants.single().kind)
+        assertEquals(setOf("evt-1"), t.state.pendingRequests.keys)
+    }
+
+    @Test fun `stale pending requests are pruned after a day`() {
+        val s = proc.recordRequest(DeviceState(policy()), "old", EventData.Request(RequestKind.MORE_TIME), now.minusSeconds(90_000))
+        val t = proc.handle(s, Command("x", "locate_now", now.toString()), now, Fx.ZONE)
+        assertTrue(t.state.pendingRequests.isEmpty())
+    }
+}

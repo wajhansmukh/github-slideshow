@@ -21,6 +21,10 @@ public enum AppVerdict
     RequiresApproval,
     NotOnAllowList,
     DeviceLocked,
+    /// <summary>Browser we cannot manage (or a managed browser running from a portable location). Loophole closing.</summary>
+    UnmanagedBrowser,
+    /// <summary>VPN / proxy / circumvention client. Loophole closing.</summary>
+    VpnOrProxyClient,
 }
 
 public sealed record EvaluationContext(
@@ -63,6 +67,10 @@ public sealed record AppDecision(AppVerdict Verdict, string AppId, int? MinutesR
 /// </summary>
 public sealed class PolicyEngine
 {
+    private readonly HardeningOptions _hardening;
+
+    public PolicyEngine(HardeningOptions? hardening = null) => _hardening = hardening ?? HardeningOptions.Default;
+
     public DeviceStatus Evaluate(EvaluationContext ctx)
     {
         var p = ctx.Policy;
@@ -130,6 +138,24 @@ public sealed class PolicyEngine
 
         var rule = FindRule(ctx.Policy, id);
         var approved = ctx.Overrides.AppApprovals.Any(a => AppIds.Equal(a.AppId, id) && a.ExpiresAt > ctx.NowUtc);
+        var explicitlyAllowed = rule is not null && string.Equals(rule.Action, AppActions.Allow, StringComparison.OrdinalIgnoreCase);
+
+        // Loophole closing runs before ordinary rules; a parent's explicit "allow" rule (or an approval) overrides it.
+        var kind = ExecutableClassifier.Classify(appIdOrPath);
+        // An "allow firefox.exe" rule must not let Tor Browser (also firefox.exe) through.
+        var torDisguisedAsBrowser = kind == ExeKind.VpnOrProxyClient && id is "firefox" or "chrome" or "msedge";
+        if ((!explicitlyAllowed && !approved) || torDisguisedAsBrowser)
+        {
+            switch (kind)
+            {
+                case ExeKind.UnmanagedBrowser when _hardening.BlockUnmanagedBrowsers:
+                    return new AppDecision(AppVerdict.UnmanagedBrowser, exe, Detail: "unmanaged");
+                case ExeKind.PortableBrowser when _hardening.BlockUnmanagedBrowsers:
+                    return new AppDecision(AppVerdict.UnmanagedBrowser, exe, Detail: "portable");
+                case ExeKind.VpnOrProxyClient when _hardening.BlockVpnAndProxyClients || ctx.Policy.Web.BlockVpnAndProxyApps:
+                    return new AppDecision(AppVerdict.VpnOrProxyClient, exe);
+            }
+        }
 
         if (status.AllowListOnly)
         {

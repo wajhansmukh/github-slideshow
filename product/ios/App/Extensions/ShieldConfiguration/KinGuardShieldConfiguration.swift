@@ -1,0 +1,45 @@
+import UIKit
+import ManagedSettings
+import ManagedSettingsUI
+import KinGuardCore
+
+/// Branded block screen. The OS renders it; we only supply text/colors/icon. This extension is
+/// read-only by design (Apple sandbox): it reads the last plan from the App Group to explain WHY
+/// something is blocked, in the child's language (en/ar) and time zone.
+final class KinGuardShieldConfiguration: ShieldConfigurationDataSource {
+    override func configuration(shielding application: Application) -> ShieldConfiguration {
+        make(name: application.localizedDisplayName)
+    }
+
+    override func configuration(shielding application: Application, in category: ActivityCategory) -> ShieldConfiguration {
+        make(name: application.localizedDisplayName)
+    }
+
+    override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration {
+        make(name: webDomain.domain)
+    }
+
+    override func configuration(shielding webDomain: WebDomain, in category: ActivityCategory) -> ShieldConfiguration {
+        make(name: webDomain.domain)
+    }
+
+    private func make(name: String?) -> ShieldConfiguration {
+        let state = SharedEnvironment.shared.stateStore.readState()
+        let pending = state.pendingRequests.values.contains { Date().timeIntervalSince($0.createdAt) < 15 * 60 }
+        let copy = ShieldMessaging.copy(for: state.lastPlan, appName: name, requestPending: pending,
+                                        timeZone: ChildTimeZone.calendar(state: state).timeZone,
+                                        locale: Locale.current, localize: L10n.localizer)
+        let brand = UIColor(red: 0.13, green: 0.35, blue: 0.62, alpha: 1)
+        return ShieldConfiguration(
+            backgroundBlurStyle: .systemThickMaterial,
+            backgroundColor: UIColor.systemBackground,
+            icon: UIImage(named: "ShieldIcon"),
+            title: .init(text: copy.title, color: .label),
+            subtitle: .init(text: copy.subtitle, color: .secondaryLabel),
+            primaryButtonLabel: .init(text: L10n.string("shield.button.ok", "OK"), color: .white),
+            primaryButtonBackgroundColor: brand,
+            secondaryButtonLabel: copy.canAskForMoreTime
+                ? .init(text: L10n.string("shield.button.ask", "Ask for more time"), color: brand)
+                : nil)
+    }
+}

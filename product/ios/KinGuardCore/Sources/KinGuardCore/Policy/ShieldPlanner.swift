@@ -34,9 +34,12 @@ public struct ShieldPlanner: Sendable {
     public let calendar: Calendar
     public let evaluator: ScheduleEvaluator
 
-    public init(calendar: Calendar) {
+    public let antiBypass: AntiBypassSettings
+
+    public init(calendar: Calendar, antiBypass: AntiBypassSettings = .strong) {
         self.calendar = calendar
         self.evaluator = ScheduleEvaluator(calendar: calendar)
+        self.antiBypass = antiBypass
     }
 
     // MARK: - Public helpers
@@ -282,7 +285,7 @@ public struct ShieldPlanner: Sendable {
                           exceptionRuleKeys: exceptionsResolved,
                           blockedRuleKeys: blockedResolved,
                           web: web,
-                          denyAppRemoval: false,
+                          antiBypass: antiBypass,
                           activities: activities,
                           missingTokenRuleKeys: unique(missing),
                           warnings: warnings,

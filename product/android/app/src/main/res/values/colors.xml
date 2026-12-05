@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kg_primary">#1F6FEB</color>
+    <color name="kg_on_primary">#FFFFFF</color>
+    <color name="kg_overlay_bg">#F20B1F3A</color>
+    <color name="kg_overlay_text">#FFFFFF</color>
+    <color name="kg_icon_bg">#1F6FEB</color>
+</resources>

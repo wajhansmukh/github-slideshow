@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KinGuard</string>
+
+    <!-- Persistent notification (always visible to the child) -->
+    <string name="channel_status">Family monitoring status</string>
+    <string name="channel_alerts">Time and request alerts</string>
+    <string name="notif_title">KinGuard is active</string>
+    <string name="notif_text">Your family can see app time, websites visited (site names only) and location if turned on.</string>
+    <string name="notif_text_locked">This device is paused by your parent.</string>
+    <string name="notif_minutes_left">%1$d minutes of screen time left today</string>
+    <string name="notif_request_approved">Your parent approved your request</string>
+    <string name="notif_request_denied">Your parent said no to your request</string>
+    <string name="notif_unpaired">This device is no longer managed by KinGuard</string>
+
+    <!-- Disclosure (shown before pairing and before every sensitive permission) -->
+    <string name="disclosure_title">This device will be supervised by your family</string>
+    <string name="disclosure_body">KinGuard helps your parent or guardian set healthy limits. Here is exactly what it does:\n\n• Shows your parent which apps you use and for how long.\n• Shows the names of websites you visit (never full addresses, searches, or page content).\n• Blocks apps and websites your parent chooses, and applies screen-time limits and bedtime.\n• Shares this device\'s location with your parent, only if they turn it on.\n• Tells your parent if protections are switched off.\n\nKinGuard does NOT read your messages, record your keystrokes, take screenshots, or use your camera or microphone.\n\nA notification and the KinGuard icon are always visible while it is active. You can always open KinGuard to see what is shared and to ask for more time.</string>
+    <string name="disclosure_parent_present">A parent or guardian is setting this up with me</string>
+    <string name="disclosure_accept">I understand, continue</string>
+    <string name="disclosure_decline">Not now</string>
+
+    <!-- Pairing -->
+    <string name="pair_title">Connect to your parent\'s account</string>
+    <string name="pair_hint">8-character code from the parent app</string>
+    <string name="pair_button">Connect</string>
+    <string name="pair_invalid">That code is invalid or expired. Ask your parent for a new one.</string>
+    <string name="pair_network">Could not reach KinGuard. Check the internet connection and try again.</string>
+    <string name="pair_success">Connected to %1$s\'s family settings</string>
+
+    <!-- Permission steps -->
+    <string name="perm_title">Turn on protections</string>
+    <string name="perm_intro">Each step opens a system screen. Your parent should stay with you while you turn these on.</string>
+    <string name="perm_notifications">Allow notifications (so you can always see KinGuard is on)</string>
+    <string name="perm_usage">Allow usage access (to count screen time)</string>
+    <string name="perm_accessibility">Turn on KinGuard in Accessibility (to know which app is open and show the block screen)</string>
+    <string name="perm_vpn">Turn on the web filter (blocks websites on this device; your browsing is not sent anywhere)</string>
+    <string name="perm_admin">Activate uninstall protection</string>
+    <string name="perm_location">Allow location (only if your parent uses location)</string>
+    <string name="perm_location_bg">Allow location all the time (for place alerts)</string>
+    <string name="perm_battery">Let KinGuard run in the background</string>
+    <string name="perm_done">Finish</string>
+    <string name="perm_ok_prefix">✓ %1$s</string>
+    <string name="disclosure_accessibility_title">Why KinGuard uses Accessibility</string>
+    <string name="disclosure_accessibility_body">KinGuard uses the Accessibility service only to detect which app is on screen, so it can apply your family\'s limits and show the block screen. It does not read the text on your screen, what you type, or your messages, and it does not act on your behalf except to show the block screen.</string>
+    <string name="disclosure_vpn_title">Why KinGuard uses a VPN</string>
+    <string name="disclosure_vpn_body">KinGuard creates a local VPN on this device only to check website names against your family\'s filter. Your internet traffic is not sent to KinGuard or anyone else, and the VPN does not change your IP address.</string>
+    <string name="disclosure_location_title">Location sharing</string>
+    <string name="disclosure_location_body">KinGuard collects this device\'s location to show it to your parent and to alert them when you arrive at or leave places they set, even when the app is closed or not in use. You will always see the KinGuard notification while this is on.</string>
+    <string name="disclosure_continue">Continue</string>
+
+    <!-- Main status screen -->
+    <string name="main_monitored">This device is supervised by your family</string>
+    <string name="main_what_shared">What your parent can see</string>
+    <string name="main_shared_list">• App usage time\n• Website names (not full addresses)\n• Location, if turned on\n• Alerts if protections are turned off</string>
+    <string name="main_status_allowed">You can use this device now</string>
+    <string name="main_status_remaining">%1$d minutes left today</string>
+    <string name="main_status_not_paired">Not connected yet</string>
+    <string name="main_connected">Connected</string>
+    <string name="main_offline">Offline: rules still apply</string>
+    <string name="main_ask_time">Ask for more time</string>
+    <string name="main_ask_site">Ask to open a website</string>
+    <string name="main_ask_site_hint">example.com</string>
+    <string name="main_request_sent">Request sent to your parent</string>
+    <string name="minutes_15">15 minutes</string>
+    <string name="minutes_30">30 minutes</string>
+    <string name="minutes_60">1 hour</string>
+    <string name="cancel">Cancel</string>
+    <string name="send">Send</string>
+
+    <!-- Block overlay -->
+    <string name="block_title">Time for a break</string>
+    <string name="block_locked">Your parent paused this device.</string>
+    <string name="block_paused">Your parent paused this device.</string>
+    <string name="block_schedule">%1$s is on right now.</string>
+    <string name="block_allow_list">%1$s: only approved apps can be used now.</string>
+    <string name="block_app">Your parent has blocked this app.</string>
+    <string name="block_approval">This app needs your parent\'s approval.</string>
+    <string name="block_app_limit">You have used today\'s time for this app.</string>
+    <string name="block_budget">You have used today\'s screen time.</string>
+    <string name="block_until">Available again at %1$s</string>
+    <string name="block_ask_more">Ask for more time</string>
+    <string name="block_ask_unblock">Ask to use this app</string>
+    <string name="block_home">Go to home screen</string>
+    <string name="block_emergency">Emergency call</string>
+
+    <!-- System-facing labels -->
+    <string name="accessibility_label">KinGuard family limits</string>
+    <string name="accessibility_description">Detects which app is open so your family\'s screen-time limits can be applied, and shows the block screen. Does not read screen content or what you type.</string>
+    <string name="device_admin_label">KinGuard uninstall protection</string>
+    <string name="device_admin_description">Prevents KinGuard from being removed without your parent knowing.</string>
+    <string name="device_admin_disable_warning">Turning this off will notify your parent immediately.</string>
+    <string name="device_owner_lock_screen_info">This device is managed by your family with KinGuard.</string>
+    <string name="vpn_session">KinGuard web filter</string>
+</resources>

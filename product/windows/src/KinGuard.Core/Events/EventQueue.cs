@@ -43,6 +43,11 @@ public sealed class FileEventQueue : IEventQueue
         lock (_gate)
         {
             if (_events.Any(x => x.Id == e.Id)) return;
+            if (e.Type == EventTypes.AppUsage && UsageKey(e) is { } key)
+            {
+                // app_usage carries cumulative minutes per (appId, date): a newer one supersedes a queued older one.
+                _events.RemoveAll(x => x.Type == EventTypes.AppUsage && UsageKey(x) == key);
+            }
             _events.Add(e);
             while (_events.Count > _capacity)
             {
@@ -65,6 +70,16 @@ public sealed class FileEventQueue : IEventQueue
         {
             if (_events.RemoveAll(e => ids.Contains(e.Id)) > 0) Persist();
         }
+    }
+
+    private static string? UsageKey(Event e)
+    {
+        try
+        {
+            var d = e.DataAs<AppUsageData>();
+            return d is null ? null : d.AppId.ToLowerInvariant() + "|" + d.Date;
+        }
+        catch (JsonException) { return null; }
     }
 
     private void LoadFromDisk()

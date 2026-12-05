@@ -4,7 +4,7 @@
  * possible (policy versions bump on every change, lock sets paused, approving a
  * more_time request adds bonus minutes, etc.).
  */
-import type { ApiClient, RealtimeHandlers } from './client';
+import type { ApiClient, NewChildInput, RealtimeHandlers, RegisterInput } from './client';
 import { ApiError, toPolicyInput } from './client';
 import type {
   Activity,
@@ -22,7 +22,7 @@ import type {
 } from './schemas';
 import { PolicySchema } from './schemas';
 import { ageBandForBirthYear, buildPresetPolicy, newId } from '../domain/presets';
-import { localDateKey } from '../domain/usage';
+import { dateKeyInZone, DEFAULT_CHILD_TIME_ZONE, isValidTimeZone } from '../domain/timezone';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -67,8 +67,8 @@ export class MockApiClient implements ApiClient {
       now: opts.now ?? (() => new Date()),
     };
     const now = this.opts.now();
-    this.family = { id: newId(), name: 'Rivera family', createdAt: now.toISOString() };
-    this.parent = { id: newId(), familyId: this.family.id, email: 'demo@kinguard.test', displayName: 'Alex' };
+    this.family = { id: newId(), name: 'Al Mansoori family', createdAt: now.toISOString() };
+    this.parent = { id: newId(), familyId: this.family.id, email: 'demo@kinguard.test', displayName: 'Layla' };
     this.subscription.renewsAt = new Date(now.getTime() + 18 * 86400000).toISOString();
     if (this.opts.seed) this.seed();
   }
@@ -124,7 +124,7 @@ export class MockApiClient implements ApiClient {
   }
 
   // ---------- auth ----------
-  async register(input: { email: string; password: string; displayName: string; familyName: string }) {
+  async register(input: RegisterInput) {
     await this.delay();
     if (!input.email.includes('@')) throw new ApiError('Enter a valid email address', 400);
     if (input.password.length < 8) throw new ApiError('Password must be at least 8 characters', 400);
@@ -148,15 +148,17 @@ export class MockApiClient implements ApiClient {
   listChildren() {
     return this.read(() => this.children);
   }
-  createChild(input: { displayName: string; birthYear: number }) {
+  createChild(input: NewChildInput) {
     return this.write(() => {
       if (!input.displayName.trim()) throw new ApiError('Name is required', 400);
+      if (input.timeZone && !isValidTimeZone(input.timeZone)) throw new ApiError('Invalid timeZone', 400);
       const c: Child = {
         id: newId(),
         familyId: this.family.id,
         displayName: input.displayName.trim(),
         birthYear: input.birthYear,
         ageBand: ageBandForBirthYear(input.birthYear, this.opts.now()),
+        timeZone: input.timeZone ?? DEFAULT_CHILD_TIME_ZONE,
       };
       this.children.push(c);
       this.policies.set(c.id, { ...buildPresetPolicy(c.id, c.ageBand, { now: this.opts.now() }), version: 1 });
@@ -241,6 +243,7 @@ export class MockApiClient implements ApiClient {
       if (r.status !== 'pending') throw new ApiError('Request already answered', 409);
       r.status = answer.approved ? 'approved' : 'denied';
       r.answeredAt = this.opts.now().toISOString();
+      if (answer.approved && r.kind === 'more_time') r.answeredMinutes = answer.minutes ?? r.minutes ?? 15;
       if (answer.approved) {
         if (r.kind === 'more_time') {
           const mins = answer.minutes ?? r.minutes ?? 15;
@@ -344,15 +347,15 @@ export class MockApiClient implements ApiClient {
     const iso = (minsAgo: number) => new Date(now.getTime() - minsAgo * 60000).toISOString();
     const kids: Array<[string, number]> = [
       ['Maya', year - 10],
-      ['Leo', year - 6],
-      ['Sam', year - 15],
+      ['Omar', year - 6],
+      ['Sara', year - 15],
     ];
     for (const [name, birthYear] of kids) {
-      const c: Child = { id: newId(), familyId: this.family.id, displayName: name, birthYear, ageBand: ageBandForBirthYear(birthYear, now) };
+      const c: Child = { id: newId(), familyId: this.family.id, displayName: name, birthYear, ageBand: ageBandForBirthYear(birthYear, now), timeZone: DEFAULT_CHILD_TIME_ZONE };
       this.children.push(c);
       this.policies.set(c.id, { ...buildPresetPolicy(c.id, c.ageBand, { now }), version: 3 });
     }
-    const [maya, leo, sam] = this.children;
+    const [maya, leo, sam] = this.children; // Maya 8–12, Omar under 8, Sara 13–17
     const dev = (childId: string, platform: Device['platform'], model: string, osVersion: string, online: boolean, tamper: Device['tamperState'] = 'ok'): Device => ({
       id: newId(),
       childId,
@@ -380,7 +383,7 @@ export class MockApiClient implements ApiClient {
     for (const c of this.children) {
       const a: Activity = { appUsage: [], webVisits: [], locations: [] };
       for (let day = 6; day >= 0; day--) {
-        const date = localDateKey(new Date(now.getTime() - day * 86400000));
+        const date = dateKeyInZone(new Date(now.getTime() - day * 86400000), DEFAULT_CHILD_TIME_ZONE);
         const factor = day === 0 ? 0.6 : 0.7 + ((day * 37) % 10) / 15;
         for (const [appId, appName, base] of apps[c.id]) {
           a.appUsage.push({ appId, appName, minutes: Math.round(base * factor), date, deviceId: this.devices.find((d) => d.childId === c.id)!.id });
@@ -394,17 +397,17 @@ export class MockApiClient implements ApiClient {
             : [['youtube.com', 'streaming']];
       blocked.forEach(([domain, category], i) => a.webVisits.push({ domain, category, blocked: true, occurredAt: iso(30 + i * 47) }));
       a.webVisits.push({ domain: 'wikipedia.org', category: null, blocked: false, occurredAt: iso(20) });
-      a.locations.push({ lat: 40.7411, lng: -73.9897, accuracyMeters: 25, occurredAt: iso(5) });
+      a.locations.push({ lat: 25.1972, lng: 55.2744, accuracyMeters: 25, occurredAt: iso(5) });
       this.activity.set(c.id, a);
     }
 
     const samPolicy = this.policies.get(sam.id)!;
-    samPolicy.location.geofences.push({ id: newId(), name: 'School', lat: 40.7411, lng: -73.9897, radiusMeters: 200, notifyOn: ['enter', 'exit'] });
+    samPolicy.location.geofences.push({ id: newId(), name: 'School', lat: 25.1972, lng: 55.2744, radiusMeters: 200, notifyOn: ['enter', 'exit'] });
 
     this.alerts.push(
-      { id: newId(), childId: sam.id, deviceId: this.devices[3].id, type: 'tamper', severity: 'critical', message: 'Sam’s iPhone: Screen Time permission was turned off', createdAt: iso(42), read: false },
+      { id: newId(), childId: sam.id, deviceId: this.devices[3].id, type: 'tamper', severity: 'critical', message: 'Sara’s iPhone: Screen Time permission was turned off', createdAt: iso(42), read: false },
       { id: newId(), childId: maya.id, deviceId: this.devices[1].id, type: 'device_offline', severity: 'warning', message: 'Family PC has been offline for over 30 minutes', createdAt: iso(60), read: false },
-      { id: newId(), childId: leo.id, deviceId: this.devices[2].id, type: 'app_installed', severity: 'info', message: 'Leo installed "Toca Boca World" (waiting for your approval)', createdAt: iso(120), read: true },
+      { id: newId(), childId: leo.id, deviceId: this.devices[2].id, type: 'app_installed', severity: 'info', message: 'Omar installed "Toca Boca World" (waiting for your approval)', createdAt: iso(120), read: true },
     );
     this.requests.push(
       { id: newId(), childId: maya.id, deviceId: this.devices[0].id, kind: 'more_time', minutes: 30, message: 'Finishing a build with Ana!', status: 'pending', createdAt: iso(8) },

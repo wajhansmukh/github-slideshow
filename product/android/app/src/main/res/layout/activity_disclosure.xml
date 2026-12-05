@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/ic_shield"
+            android:importantForAccessibility="no" app:tint="@color/kg_primary"
+            xmlns:app="http://schemas.android.com/apk/res-auto" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="@string/disclosure_title"
+            android:textAlignment="viewStart" android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="@string/disclosure_body"
+            android:textAlignment="viewStart" android:textAppearance="?attr/textAppearanceBodyLarge" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/parentPresent"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="@string/disclosure_parent_present" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/accept"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:enabled="false" android:text="@string/disclosure_accept" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/decline"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/disclosure_decline" />
+    </LinearLayout>
+</ScrollView>

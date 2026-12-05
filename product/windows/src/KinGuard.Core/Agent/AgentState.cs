@@ -9,6 +9,9 @@ public sealed class AgentState
 {
     public string? DeviceId { get; set; }
     public string? ChildId { get; set; }
+    public string? ChildDisplayName { get; set; }
+    /// <summary>v1.1 Child.timeZone if the server told us (pair response / policy extension).</summary>
+    public string? ChildTimeZone { get; set; }
     public PolicyModel Policy { get; set; } = PolicyModel.Empty;
     public AgentOverrides Overrides { get; set; } = new();
     public UsageLedger Usage { get; set; } = new();

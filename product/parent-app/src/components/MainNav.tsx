@@ -6,12 +6,13 @@ import { IS_MOCK } from '../api';
 import { useAlerts, usePendingRequests } from '../state/queries';
 import { useRealtimeStatus } from '../state/realtime';
 import { colors, MIN_TOUCH, space } from '../ui/theme';
+import { useI18n } from '../i18n';
 
 const ITEMS = [
-  { href: '/', label: 'Family' },
-  { href: '/alerts', label: 'Alerts' },
-  { href: '/requests', label: 'Requests' },
-  { href: '/settings', label: 'Settings' },
+  { href: '/', label: 'nav.family' },
+  { href: '/alerts', label: 'nav.alerts' },
+  { href: '/requests', label: 'nav.requests' },
+  { href: '/settings', label: 'nav.settings' },
 ] as const;
 
 /** Top navigation for the four main sections (works the same on phone and web). */
@@ -21,6 +22,7 @@ export function MainNav() {
   const unread = useAlerts().data?.filter((a) => !a.read).length ?? 0;
   const pending = usePendingRequests().data?.length ?? 0;
   const live = useRealtimeStatus();
+  const { t } = useI18n();
   const counts: Record<string, number> = { '/alerts': unread, '/requests': pending };
 
   return (
@@ -28,16 +30,16 @@ export function MainNav() {
       <View style={styles.inner}>
         <View style={styles.brandRow}>
           <Text style={styles.brand} accessibilityRole="header">
-            KinGuard
+            {t('app.name')}
           </Text>
           <View
             style={styles.live}
             accessible
-            accessibilityLabel={live === 'open' ? 'Live updates connected' : live === 'connecting' ? 'Connecting to live updates' : 'Live updates offline, reconnecting'}
+            accessibilityLabel={t(live === 'open' ? 'nav.liveA11y' : live === 'connecting' ? 'nav.connectingA11y' : 'nav.offlineA11y')}
           >
             <View style={[styles.dot, { backgroundColor: live === 'open' ? colors.success : live === 'connecting' ? colors.warning : colors.danger }]} />
-            <Text style={styles.liveText}>{live === 'open' ? 'Live' : live === 'connecting' ? 'Connecting…' : 'Offline'}</Text>
-            {IS_MOCK ? <Text style={styles.demo}>Demo data</Text> : null}
+            <Text style={styles.liveText}>{t(live === 'open' ? 'nav.live' : live === 'connecting' ? 'nav.connecting' : 'nav.offline')}</Text>
+            {IS_MOCK ? <Text style={styles.demo}>{t('nav.demo')}</Text> : null}
           </View>
         </View>
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -50,10 +52,10 @@ export function MainNav() {
                 onPress={() => router.navigate(it.href)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
-                accessibilityLabel={n > 0 ? `${it.label}, ${n} new` : it.label}
+                accessibilityLabel={n > 0 ? t('nav.newCount', { label: t(it.label), n }) : t(it.label)}
                 style={[styles.tab, selected && styles.tabSelected]}
               >
-                <Text style={[styles.tabText, selected && styles.tabTextSelected]}>{it.label}</Text>
+                <Text style={[styles.tabText, selected && styles.tabTextSelected]}>{t(it.label)}</Text>
                 {n > 0 ? (
                   <View style={styles.count}>
                     <Text style={styles.countText}>{n > 99 ? '99+' : n}</Text>

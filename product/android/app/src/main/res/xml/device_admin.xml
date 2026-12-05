@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No legacy policies requested: device admin is used only so uninstall requires deactivation
+     (which triggers an admin_removed alert). Device Owner powers come from provisioning. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

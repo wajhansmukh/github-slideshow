@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic (Modern Standard Arabic). Needs review by a native-speaking translator before launch. -->
+<resources>
+    <string name="app_name">KinGuard</string>
+
+    <string name="channel_status">حالة الإشراف العائلي</string>
+    <string name="channel_alerts">تنبيهات الوقت والطلبات</string>
+    <string name="notif_title">KinGuard يعمل الآن</string>
+    <string name="notif_text">يمكن لعائلتك رؤية وقت استخدام التطبيقات، وأسماء المواقع التي تزورها فقط، والموقع الجغرافي إذا تم تفعيله.</string>
+    <string name="notif_text_locked">قام والدك أو ولي أمرك بإيقاف هذا الجهاز مؤقتًا.</string>
+    <string name="notif_minutes_left">بقي %1$d دقيقة من وقت الشاشة اليوم</string>
+    <string name="notif_request_approved">وافق ولي أمرك على طلبك</string>
+    <string name="notif_request_denied">رفض ولي أمرك طلبك</string>
+    <string name="notif_unpaired">لم يعد هذا الجهاز مُدارًا بواسطة KinGuard</string>
+
+    <string name="disclosure_title">سيكون هذا الجهاز تحت إشراف عائلتك</string>
+    <string name="disclosure_body">يساعد KinGuard والديك أو ولي أمرك على وضع حدود صحية. إليك بالضبط ما يفعله:\n\n• يُظهر لولي أمرك التطبيقات التي تستخدمها ومدة استخدامها.\n• يُظهر أسماء المواقع التي تزورها (وليس العناوين الكاملة أو عمليات البحث أو محتوى الصفحات).\n• يحظر التطبيقات والمواقع التي يختارها ولي أمرك، ويطبّق حدود وقت الشاشة ووقت النوم.\n• يشارك موقع هذا الجهاز مع ولي أمرك، فقط إذا قام بتفعيل ذلك.\n• يُبلغ ولي أمرك إذا تم إيقاف الحماية.\n\nلا يقرأ KinGuard رسائلك، ولا يسجّل ما تكتبه، ولا يلتقط صورًا للشاشة، ولا يستخدم الكاميرا أو الميكروفون.\n\nيظهر إشعار وأيقونة KinGuard دائمًا أثناء عمله. يمكنك دائمًا فتح KinGuard لمعرفة ما تتم مشاركته ولطلب وقت إضافي.</string>
+    <string name="disclosure_parent_present">أحد والديّ أو ولي أمري يقوم بالإعداد معي</string>
+    <string name="disclosure_accept">فهمت، متابعة</string>
+    <string name="disclosure_decline">ليس الآن</string>
+
+    <string name="pair_title">الربط بحساب ولي أمرك</string>
+    <string name="pair_hint">رمز من 8 أحرف من تطبيق ولي الأمر</string>
+    <string name="pair_button">ربط</string>
+    <string name="pair_invalid">هذا الرمز غير صالح أو منتهي الصلاحية. اطلب رمزًا جديدًا من ولي أمرك.</string>
+    <string name="pair_network">تعذّر الاتصال بـ KinGuard. تحقق من اتصال الإنترنت وحاول مرة أخرى.</string>
+    <string name="pair_success">تم الربط بإعدادات عائلة %1$s</string>
+
+    <string name="perm_title">تفعيل الحماية</string>
+    <string name="perm_intro">كل خطوة تفتح شاشة من إعدادات النظام. يجب أن يبقى ولي أمرك معك أثناء التفعيل.</string>
+    <string name="perm_notifications">السماح بالإشعارات (لتعرف دائمًا أن KinGuard يعمل)</string>
+    <string name="perm_usage">السماح بالوصول إلى بيانات الاستخدام (لحساب وقت الشاشة)</string>
+    <string name="perm_accessibility">تفعيل KinGuard في إمكانية الوصول (لمعرفة التطبيق المفتوح وعرض شاشة الحظر)</string>
+    <string name="perm_vpn">تفعيل فلتر الويب (يحظر المواقع على هذا الجهاز؛ لا يتم إرسال تصفحك إلى أي جهة)</string>
+    <string name="perm_admin">تفعيل الحماية من الإزالة</string>
+    <string name="perm_location">السماح بالموقع (فقط إذا كان ولي أمرك يستخدم الموقع)</string>
+    <string name="perm_location_bg">السماح بالموقع طوال الوقت (لتنبيهات الأماكن)</string>
+    <string name="perm_battery">السماح لـ KinGuard بالعمل في الخلفية</string>
+    <string name="perm_done">إنهاء</string>
+    <string name="perm_ok_prefix">✓ %1$s</string>
+    <string name="disclosure_accessibility_title">لماذا يستخدم KinGuard إمكانية الوصول</string>
+    <string name="disclosure_accessibility_body">يستخدم KinGuard خدمة إمكانية الوصول فقط لمعرفة التطبيق الظاهر على الشاشة، حتى يطبّق حدود عائلتك ويعرض شاشة الحظر. لا يقرأ النص على شاشتك ولا ما تكتبه ولا رسائلك، ولا يقوم بأي إجراء نيابةً عنك سوى عرض شاشة الحظر.</string>
+    <string name="disclosure_vpn_title">لماذا يستخدم KinGuard شبكة VPN</string>
+    <string name="disclosure_vpn_body">ينشئ KinGuard شبكة VPN محلية على هذا الجهاز فقط لفحص أسماء المواقع وفق فلتر عائلتك. لا تُرسل حركة الإنترنت الخاصة بك إلى KinGuard أو أي جهة أخرى، ولا تغيّر الشبكة عنوان IP الخاص بك.</string>
+    <string name="disclosure_location_title">مشاركة الموقع</string>
+    <string name="disclosure_location_body">يجمع KinGuard موقع هذا الجهاز لعرضه على ولي أمرك وتنبيهه عند وصولك إلى الأماكن التي يحددها أو مغادرتها، حتى عندما يكون التطبيق مغلقًا أو غير مستخدم. سترى إشعار KinGuard دائمًا أثناء تفعيل ذلك.</string>
+    <string name="disclosure_continue">متابعة</string>
+
+    <string name="main_monitored">هذا الجهاز تحت إشراف عائلتك</string>
+    <string name="main_what_shared">ما يمكن لولي أمرك رؤيته</string>
+    <string name="main_shared_list">• وقت استخدام التطبيقات\n• أسماء المواقع (وليس العناوين الكاملة)\n• الموقع الجغرافي، إذا تم تفعيله\n• تنبيهات عند إيقاف الحماية</string>
+    <string name="main_status_allowed">يمكنك استخدام هذا الجهاز الآن</string>
+    <string name="main_status_remaining">بقي %1$d دقيقة اليوم</string>
+    <string name="main_status_not_paired">غير متصل بعد</string>
+    <string name="main_connected">متصل</string>
+    <string name="main_offline">غير متصل: القواعد ما زالت مطبّقة</string>
+    <string name="main_ask_time">طلب وقت إضافي</string>
+    <string name="main_ask_site">طلب فتح موقع</string>
+    <string name="main_ask_site_hint">example.com</string>
+    <string name="main_request_sent">تم إرسال الطلب إلى ولي أمرك</string>
+    <string name="minutes_15">15 دقيقة</string>
+    <string name="minutes_30">30 دقيقة</string>
+    <string name="minutes_60">ساعة واحدة</string>
+    <string name="cancel">إلغاء</string>
+    <string name="send">إرسال</string>
+
+    <string name="block_title">حان وقت الاستراحة</string>
+    <string name="block_locked">قام ولي أمرك بإيقاف هذا الجهاز مؤقتًا.</string>
+    <string name="block_paused">قام ولي أمرك بإيقاف هذا الجهاز مؤقتًا.</string>
+    <string name="block_schedule">%1$s مفعّل الآن.</string>
+    <string name="block_allow_list">%1$s: يمكن استخدام التطبيقات المعتمدة فقط الآن.</string>
+    <string name="block_app">قام ولي أمرك بحظر هذا التطبيق.</string>
+    <string name="block_approval">يحتاج هذا التطبيق إلى موافقة ولي أمرك.</string>
+    <string name="block_app_limit">لقد استخدمت وقت اليوم المخصص لهذا التطبيق.</string>
+    <string name="block_budget">لقد استخدمت وقت الشاشة المخصص لليوم.</string>
+    <string name="block_until">متاح مرة أخرى في %1$s</string>
+    <string name="block_ask_more">طلب وقت إضافي</string>
+    <string name="block_ask_unblock">طلب استخدام هذا التطبيق</string>
+    <string name="block_home">الذهاب إلى الشاشة الرئيسية</string>
+    <string name="block_emergency">اتصال طوارئ</string>
+
+    <string name="accessibility_label">حدود KinGuard العائلية</string>
+    <string name="accessibility_description">يكتشف التطبيق المفتوح حتى يتم تطبيق حدود وقت الشاشة التي تضعها عائلتك، ويعرض شاشة الحظر. لا يقرأ محتوى الشاشة أو ما تكتبه.</string>
+    <string name="device_admin_label">حماية KinGuard من الإزالة</string>
+    <string name="device_admin_description">يمنع إزالة KinGuard دون علم ولي أمرك.</string>
+    <string name="device_admin_disable_warning">سيؤدي إيقاف هذا الخيار إلى إبلاغ ولي أمرك فورًا.</string>
+    <string name="device_owner_lock_screen_info">هذا الجهاز تديره عائلتك باستخدام KinGuard.</string>
+    <string name="vpn_session">فلتر الويب من KinGuard</string>
+</resources>

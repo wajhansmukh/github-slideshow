@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "KinGuard";
+"NSLocationWhenInUseUsageDescription" = "KinGuard shares this iPhone's location with your parent when they turn on location sharing.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "KinGuard shares this iPhone's location with your parent, including arrival and departure alerts for places they choose, even when the app is closed. You can see this in the app at any time.";

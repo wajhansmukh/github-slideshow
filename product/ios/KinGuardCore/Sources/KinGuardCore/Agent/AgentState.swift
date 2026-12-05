@@ -76,8 +76,11 @@ public struct AgentState: Codable, Equatable, Sendable {
     public var lastPlan: ShieldPlan?
     /// Activities as last successfully registered with DeviceActivityCenter.
     public var registeredActivities: [ActivitySpec]
+    /// `Child.timeZone` (v1.1) learned from pairing or policy. See `ChildTimeZone`.
+    public var childTimeZone: String?
 
     public init() {
+        childTimeZone = nil
         policy = nil; appliedPolicyVersion = nil; lock = nil; pauseOverriddenForVersion = nil
         usage = nil; grants = []; pendingRequests = [:]; lastPlan = nil; registeredActivities = []
     }

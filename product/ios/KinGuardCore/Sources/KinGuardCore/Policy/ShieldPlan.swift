@@ -19,7 +19,7 @@ public struct ShieldPlan: Codable, Equatable, Sendable {
     /// Rule keys whose tokens are shielded individually (block rules, exhausted limits, approval-required).
     public var blockedRuleKeys: [String]
     public var web: WebFilterPlan
-    public var denyAppRemoval: Bool
+    public var antiBypass: AntiBypassSettings
     /// DeviceActivity monitors that should be registered.
     public var activities: [ActivitySpec]
     /// Rules that cannot be enforced yet because no on-device token selection exists for them.
@@ -29,14 +29,14 @@ public struct ShieldPlan: Codable, Equatable, Sendable {
     public var nextReevaluation: Date?
 
     public static let empty = ShieldPlan(restriction: .none, reasons: [], exceptionRuleKeys: [], blockedRuleKeys: [],
-                                         web: .none, denyAppRemoval: false, activities: [], missingTokenRuleKeys: [],
+                                         web: .none, antiBypass: .off, activities: [], missingTokenRuleKeys: [],
                                          warnings: [], nextReevaluation: nil)
 
     public init(restriction: Restriction, reasons: [ShieldReason], exceptionRuleKeys: [String], blockedRuleKeys: [String],
-                web: WebFilterPlan, denyAppRemoval: Bool, activities: [ActivitySpec], missingTokenRuleKeys: [String],
+                web: WebFilterPlan, antiBypass: AntiBypassSettings, activities: [ActivitySpec], missingTokenRuleKeys: [String],
                 warnings: [String], nextReevaluation: Date?) {
         self.restriction = restriction; self.reasons = reasons; self.exceptionRuleKeys = exceptionRuleKeys
-        self.blockedRuleKeys = blockedRuleKeys; self.web = web; self.denyAppRemoval = denyAppRemoval
+        self.blockedRuleKeys = blockedRuleKeys; self.web = web; self.antiBypass = antiBypass
         self.activities = activities; self.missingTokenRuleKeys = missingTokenRuleKeys; self.warnings = warnings
         self.nextReevaluation = nextReevaluation
     }
@@ -50,6 +50,38 @@ public enum ShieldReason: Codable, Equatable, Sendable {
     case appBlocked(ruleKey: String)
     case appLimitReached(ruleKey: String, minutes: Int)
     case approvalRequired(ruleKey: String)
+}
+
+/// Device-wide anti-bypass restrictions available through ManagedSettings (no MDM needed).
+/// The contract Policy has no fields for these yet, so the device applies the local `strong`
+/// profile while paired (see README "Anti-bypass" and CONTRACT-NOTES.md).
+public struct AntiBypassSettings: Codable, Equatable, Sendable {
+    /// `store.application.denyAppRemoval`: no app (including KinGuard) can be deleted.
+    public var denyAppRemoval: Bool
+    /// `store.application.denyAppInstallation`: App Store installs blocked entirely.
+    public var denyAppInstallation: Bool
+    /// `store.account.lockAccounts`: cannot add/remove accounts (e.g. a second Apple ID).
+    public var lockAccounts: Bool
+    /// `store.passcode.lockPasscode`: device passcode cannot be changed or removed.
+    public var lockPasscode: Bool
+    /// `store.dateAndTime.requireAutomaticDateAndTime`: blocks clock-change bypass of schedules.
+    public var requireAutomaticDateAndTime: Bool
+    /// `store.cellular.lockESIM` / `lockCellularPlan`.
+    public var lockCellular: Bool
+
+    public init(denyAppRemoval: Bool, denyAppInstallation: Bool, lockAccounts: Bool, lockPasscode: Bool,
+                requireAutomaticDateAndTime: Bool, lockCellular: Bool) {
+        self.denyAppRemoval = denyAppRemoval; self.denyAppInstallation = denyAppInstallation
+        self.lockAccounts = lockAccounts; self.lockPasscode = lockPasscode
+        self.requireAutomaticDateAndTime = requireAutomaticDateAndTime; self.lockCellular = lockCellular
+    }
+
+    public static let off = AntiBypassSettings(denyAppRemoval: false, denyAppInstallation: false, lockAccounts: false,
+                                               lockPasscode: false, requireAutomaticDateAndTime: false, lockCellular: false)
+    /// Strongest profile that still lets the child install apps (installs are better handled by
+    /// `requiresApproval` rules / Apple's Ask to Buy).
+    public static let strong = AntiBypassSettings(denyAppRemoval: true, denyAppInstallation: false, lockAccounts: true,
+                                                  lockPasscode: true, requireAutomaticDateAndTime: true, lockCellular: true)
 }
 
 /// Maps to `ManagedSettingsStore.webContent.blockedByFilter`

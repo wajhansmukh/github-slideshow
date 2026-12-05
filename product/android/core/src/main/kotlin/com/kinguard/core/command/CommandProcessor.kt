@@ -85,9 +85,17 @@ class CommandProcessor(
 
             is ParsedCommand.RequestAnswer -> {
                 val ans = parsed.data
-                val pending = base.pendingRequests[ans.requestId]
-                    ?: return Transition(base, listOf(Effect.Ack(command.id), Effect.Log("request_answer for unknown request ${ans.requestId}")))
-                val remaining = base.copy(pendingRequests = base.pendingRequests - ans.requestId)
+                // Match: Request.id (if the server echoed our event id), then eventId, then the
+                // only pending request. Otherwise ack and rely on the follow-up policy_update,
+                // into which the backend folds approvals (bonus minutes / allowDomains / rules).
+                val key = when {
+                    ans.requestId in base.pendingRequests -> ans.requestId
+                    ans.eventId != null && ans.eventId in base.pendingRequests -> ans.eventId
+                    base.pendingRequests.size == 1 -> base.pendingRequests.keys.single()
+                    else -> null
+                } ?: return Transition(base, listOf(Effect.Ack(command.id), Effect.Log("request_answer for unknown request ${ans.requestId}")))
+                val pending = base.pendingRequests.getValue(key)
+                val remaining = base.copy(pendingRequests = base.pendingRequests - key)
                 val effects = mutableListOf<Effect>(Effect.Ack(command.id))
                 val minutes = ans.minutes ?: pending.minutes
                 var next = remaining
@@ -128,7 +136,7 @@ class CommandProcessor(
         return Transition(next, listOf(Effect.ApplyPolicy(incoming), Effect.Emit(EventData.PolicyApplied(incoming.version)), Effect.Reevaluate))
     }
 
-    /** Record a child request we just queued (event id == requestId the server will answer with). */
+    /** Record a child request we just queued, keyed by its Event id. */
     fun recordRequest(state: DeviceState, eventId: String, request: EventData.Request, now: Instant): DeviceState =
         state.copy(pendingRequests = state.pendingRequests + (eventId to PendingRequest(request.kind, request.target, request.minutes, now.toString())))
 

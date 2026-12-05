@@ -1,0 +1,117 @@
+# XcodeGen spec (https://github.com/yonaskolb/XcodeGen). Generate the Xcode project on a Mac:
+#   brew install xcodegen && cd product/ios && xcodegen generate && open KinGuard.xcodeproj
+# The .xcodeproj is intentionally not committed (it is generated).
+name: KinGuard
+options:
+  bundleIdPrefix: com.kinguard
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: "" # set your Team ID
+    TARGETED_DEVICE_FAMILY: "1,2"
+    KG_API_BASE_URL: "https://api.kinguard.example" # override per configuration
+    SWIFT_EMIT_LOC_STRINGS: YES
+packages:
+  KinGuardCore:
+    path: KinGuardCore
+
+targets:
+  KinGuardChild:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/KinGuardChild
+        excludes: ["Info.plist", "*.entitlements"]
+      - App/Shared/Common
+      - App/Shared/Enforcement
+      - App/Shared/Report
+      - App/Shared/Localization
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kinguard.child
+        INFOPLIST_FILE: App/KinGuardChild/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/KinGuardChild/KinGuardChild.entitlements
+    dependencies:
+      - package: KinGuardCore
+      - target: KinGuardMonitor
+      - target: KinGuardShieldConfiguration
+      - target: KinGuardShieldAction
+      - target: KinGuardReport
+
+  KinGuardMonitor:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: App/Extensions/DeviceActivityMonitor
+        excludes: ["Info.plist", "*.entitlements"]
+      - App/Shared/Common
+      - App/Shared/Enforcement
+      - App/Shared/Localization
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kinguard.child.monitor
+        INFOPLIST_FILE: App/Extensions/DeviceActivityMonitor/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Extensions/DeviceActivityMonitor/KinGuardMonitor.entitlements
+    dependencies:
+      - package: KinGuardCore
+
+  KinGuardShieldConfiguration:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: App/Extensions/ShieldConfiguration
+        excludes: ["Info.plist", "*.entitlements"]
+      - App/Shared/Common
+      - App/Shared/Localization
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kinguard.child.shieldconfig
+        INFOPLIST_FILE: App/Extensions/ShieldConfiguration/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Extensions/ShieldConfiguration/KinGuardShieldConfiguration.entitlements
+    dependencies:
+      - package: KinGuardCore
+
+  KinGuardShieldAction:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: App/Extensions/ShieldAction
+        excludes: ["Info.plist", "*.entitlements"]
+      - App/Shared/Common
+      - App/Shared/Localization
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kinguard.child.shieldaction
+        INFOPLIST_FILE: App/Extensions/ShieldAction/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Extensions/ShieldAction/KinGuardShieldAction.entitlements
+    dependencies:
+      - package: KinGuardCore
+
+  KinGuardReport:
+    type: extensionkit-extension
+    platform: iOS
+    sources:
+      - path: App/Extensions/DeviceActivityReport
+        excludes: ["Info.plist", "*.entitlements"]
+      - App/Shared/Report
+      - App/Shared/Localization
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kinguard.child.report
+        INFOPLIST_FILE: App/Extensions/DeviceActivityReport/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Extensions/DeviceActivityReport/KinGuardReport.entitlements
+
+schemes:
+  KinGuardChild:
+    build:
+      targets:
+        KinGuardChild: all
+    test:
+      targets:
+        - package: KinGuardCore/KinGuardCoreTests

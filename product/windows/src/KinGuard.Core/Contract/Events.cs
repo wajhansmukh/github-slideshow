@@ -56,7 +56,8 @@ public sealed record Event
         : Data.Deserialize<T>(KinGuardJson.Options);
 }
 
-public sealed record HeartbeatData(int? BatteryPct, long AppliedPolicyVersion);
+/// <summary>Backend schema requires batteryPct 0–100; desktops without a battery report 100.</summary>
+public sealed record HeartbeatData(int BatteryPct, long AppliedPolicyVersion);
 
 /// <summary>Date is the device-local calendar day "YYYY-MM-DD".</summary>
 public sealed record AppUsageData(string AppId, int Minutes, string Date);
@@ -77,10 +78,10 @@ public sealed record PolicyAppliedData(long Version);
 public sealed record RequestData(string Kind, string? Target = null, int? Minutes = null, string? Message = null);
 
 /// <summary>Convenience constructors so call sites can't misspell a type/payload pairing.</summary>
-public static class Events
+public static class DeviceEvents
 {
     public static Event Heartbeat(string deviceId, DateTimeOffset at, int? batteryPct, long appliedVersion) =>
-        Event.Create(deviceId, EventTypes.Heartbeat, new HeartbeatData(batteryPct, appliedVersion), at);
+        Event.Create(deviceId, EventTypes.Heartbeat, new HeartbeatData(Math.Clamp(batteryPct ?? 100, 0, 100), appliedVersion), at);
 
     public static Event AppUsage(string deviceId, DateTimeOffset at, string appId, int minutes, DateOnly date) =>
         Event.Create(deviceId, EventTypes.AppUsage, new AppUsageData(appId, minutes, date.ToString("yyyy-MM-dd")), at);

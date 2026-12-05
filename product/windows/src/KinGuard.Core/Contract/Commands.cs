@@ -36,7 +36,9 @@ public sealed record PolicyUpdateData(Policy Policy);
 
 public sealed record LockNowData(DateTimeOffset? Until);
 
-public sealed record RequestAnswerData(string RequestId, bool Approved, int? Minutes);
+/// <param name="RequestId">Server Request id (NOT our event id — backend generates a new UUID).</param>
+/// <param name="EventId">Optional extension: id of the originating request event, if the backend sends it. See CONTRACT-NOTES.md.</param>
+public sealed record RequestAnswerData(string RequestId, bool Approved, int? Minutes, string? EventId = null);
 
 /// <summary>
 /// Acknowledgement for commands that do not produce a policy_applied event.

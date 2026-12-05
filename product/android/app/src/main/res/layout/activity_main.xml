@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:src="@drawable/ic_shield"
+                android:importantForAccessibility="no" app:tint="@color/kg_primary" />
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="12dp" android:text="@string/main_monitored" android:textAlignment="viewStart"
+                android:textAppearance="?attr/textAppearanceTitleLarge" />
+        </LinearLayout>
+        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:textAlignment="viewStart"
+            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+        <TextView android:id="@+id/connection" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textAlignment="viewStart" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/askTime"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:text="@string/main_ask_time" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/askSite"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/main_ask_site" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="32dp" android:text="@string/main_what_shared" android:textAlignment="viewStart"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="@string/main_shared_list" android:textAlignment="viewStart" />
+    </LinearLayout>
+</ScrollView>
