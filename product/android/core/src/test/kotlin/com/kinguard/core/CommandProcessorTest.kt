@@ -181,22 +181,38 @@ class RequestMatchingTest {
         buildJsonObject { put("requestId", requestId); put("approved", true); put("minutes", 10); if (eventId != null) put("eventId", eventId) },
     )
 
-    @Test fun `server-generated requestId matches the single pending request`() {
+    @Test fun `v1_3 eventId matches even with server-generated requestId`() {
         val s = proc.recordRequest(DeviceState(policy()), "evt-1", EventData.Request(RequestKind.MORE_TIME, minutes = 30), now)
-        val t = proc.handle(s, answer("server-uuid"), now, Fx.ZONE)
+        val t = proc.handle(s, answer("server-uuid", eventId = "evt-1"), now, Fx.ZONE)
         assertEquals(10, t.state.grants.single().minutes)
         assertTrue(t.state.pendingRequests.isEmpty())
     }
 
-    @Test fun `eventId disambiguates multiple pending requests, otherwise ignored`() {
+    @Test fun `eventId picks the right one of several pending requests, unmatched answers are ignored`() {
         var s = proc.recordRequest(DeviceState(policy()), "evt-1", EventData.Request(RequestKind.MORE_TIME, minutes = 30), now)
         s = proc.recordRequest(s, "evt-2", EventData.Request(RequestKind.UNBLOCK_SITE, target = "a.com"), now)
-        val ambiguous = proc.handle(s, answer("server-uuid"), now, Fx.ZONE)
-        assertTrue(ambiguous.state.grants.isEmpty())
-        assertEquals(2, ambiguous.state.pendingRequests.size)
         val t = proc.handle(s, answer("server-uuid-2", eventId = "evt-2"), now, Fx.ZONE)
         assertEquals(RequestKind.UNBLOCK_SITE, t.state.grants.single().kind)
         assertEquals(setOf("evt-1"), t.state.pendingRequests.keys)
+        // No eventId and unknown requestId: no guessing, even with a single pending request.
+        val single = proc.recordRequest(DeviceState(policy()), "evt-9", EventData.Request(RequestKind.MORE_TIME), now)
+        val u = proc.handle(single, answer("server-uuid-3"), now, Fx.ZONE)
+        assertTrue(u.state.grants.isEmpty())
+        assertEquals(Effect.Ack("cmd-server-uuid-3"), u.effects.first())
+    }
+
+    @Test fun `release acks first, then releases, and wipes local state`() {
+        var s = proc.recordRequest(DeviceState(policy(paused = true)), "evt-1", EventData.Request(RequestKind.MORE_TIME), now)
+        s = s.copy(localLock = com.kinguard.core.command.LocalLock(now.toString(), null))
+        val t = proc.handle(s, Command("rel-1", "release", now.toString()), now, Fx.ZONE)
+        assertEquals(listOf(Effect.Ack("rel-1"), Effect.Release), t.effects)
+        assertNull(t.state.policy)
+        assertNull(t.state.localLock)
+        assertTrue(t.state.pendingRequests.isEmpty())
+        // After release nothing is enforced.
+        assertIs<Decision.Allow>(PolicyEngine().decide(now, Fx.ZONE, "app", UsageToday(), t.state.policy, t.state))
+        // Re-delivery is idempotent (ack only, no second teardown).
+        assertEquals(listOf<Effect>(Effect.Ack("rel-1")), proc.handle(t.state, Command("rel-1", "release", now.toString()), now, Fx.ZONE).effects.take(1))
     }
 
     @Test fun `stale pending requests are pruned after a day`() {

@@ -7,7 +7,7 @@
   .\uninstall.ps1 -RemoveCertificate
 #>
 [CmdletBinding()]
-param([switch]$KeepData, [switch]$RemoveCertificate, [switch]$KeepChildStandardUser = $true)
+param([switch]$KeepData, [switch]$RemoveCertificate)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'KinGuard.Common.ps1')
 Assert-Admin

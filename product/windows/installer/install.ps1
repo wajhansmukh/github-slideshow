@@ -20,7 +20,8 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory)] [string[]]$ChildAccount,
-  [Parameter(Mandatory)] [ValidatePattern('^[A-Za-z0-9]{8}$')] [string]$PairingCode,
+  # Omit on upgrade/re-install if this PC is already paired.
+  [ValidatePattern('^[A-Za-z0-9]{8}$')] [string]$PairingCode,
   [Parameter(Mandatory)] [Uri]$ServerUrl,
   [string]$TimeZone = 'Asia/Dubai',
   [ValidateSet('disconnect', 'logoff')] [string]$LockAction = 'disconnect',
@@ -137,11 +138,17 @@ icacls $KG.InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-5
 Write-Host '== 5/7 Browser and DNS policies' -ForegroundColor Cyan
 Set-KinGuardPolicies -BlockExtensions (-not $AllowExtensions)
 Write-Host '  DoH disabled (Edge/Chrome/Firefox/Windows), SafeSearch + YouTube Restricted forced, user proxies locked,'
-Write-Host '  guest mode/new profiles off' + $(if ($AllowExtensions) { '.' } else { ', browser extensions blocked.' })
+Write-Host ('  guest mode/new profiles off' + $(if ($AllowExtensions) { '.' } else { ', browser extensions blocked.' }))
 
 Write-Host '== 6/7 Pairing' -ForegroundColor Cyan
-& $svcExe pair --code $PairingCode.ToUpperInvariant() --server $ServerUrl.AbsoluteUri
-if ($LASTEXITCODE -ne 0) { throw 'Pairing failed. Create a fresh code in the parent app and re-run.' }
+if ($PairingCode) {
+  & $svcExe pair --code $PairingCode.ToUpperInvariant() --server $ServerUrl.AbsoluteUri
+  if ($LASTEXITCODE -ne 0) { throw 'Pairing failed. Create a fresh code in the parent app and re-run.' }
+} elseif (Test-Path (Join-Path $KG.DataDir 'device-token.bin')) {
+  Write-Host '  Already paired - keeping existing pairing.'
+} else {
+  throw 'This PC is not paired yet: pass -PairingCode (8 characters, from the parent app).'
+}
 
 Remove-ItemProperty $KG.ConfigKey -Name MaintenanceUntil -ErrorAction SilentlyContinue
 Start-Service $KG.Service
@@ -156,8 +163,8 @@ for ($i = 0; $i -lt 20 -and -not $ok; $i++) {
 if ($ok) {
   Write-Host '  Local DNS filter is answering on 127.0.0.1; adapters are being pointed at it by the service.'
   try {
-    $blocked = Resolve-DnsName -Name 'use-application-dns.net' -Server 127.0.0.1 -DnsOnly -ErrorAction Stop
-    Write-Warning 'Firefox DoH canary resolved — check web policy.'
+    Resolve-DnsName -Name 'use-application-dns.net' -Server 127.0.0.1 -DnsOnly -ErrorAction Stop
+    Write-Warning 'Firefox DoH canary resolved - web filtering may be off in the parent app (it is only blocked while filtering is on).'
   } catch { Write-Host '  Firefox DoH canary blocked (NXDOMAIN) - OK.' }
 } else {
   Write-Warning 'Local DNS filter did not answer (port 53 busy? see README troubleshooting). Adapter DNS left unchanged; app/time rules still apply.'

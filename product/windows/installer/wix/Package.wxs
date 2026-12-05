@@ -1,0 +1,48 @@
+<!--
+  OUTLINE ONLY (not built in CI). For a future distributed release; personal installs use install.ps1.
+  WiX Toolset v4:  dotnet tool install --global wix ;  wix build Package.wxs -d PublishDir=..\out -o KinGuard.msi
+  Mirrors install.ps1: files, two LocalSystem services with recovery actions, HKLM config, tray autostart.
+  Not covered by WiX built-ins (needs custom actions, see README "MSI gaps"): service DACL (sc sdset), SafeBoot keys
+  (plain registry - can be added below), demoting the child account, pairing, browser policies (the service applies them).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Package Name="KinGuard" Manufacturer="KinGuard (working name)" Version="0.1.0" UpgradeCode="6B1F3E52-6C0B-4E8B-9C8A-3E0E9C1B7A01"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of KinGuard is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="KinGuard" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <!-- Harvest everything from build.ps1's output -->
+      <Files Include="$(PublishDir)\**" />
+    </ComponentGroup>
+
+    <Component Id="MainService" Directory="INSTALLFOLDER" Guid="4C0A2B8E-8F43-4E57-9D5E-0F7E1B6A2C11">
+      <File Id="ServiceExe" Source="$(PublishDir)\KinGuard.Service.exe" KeyPath="yes" />
+      <ServiceInstall Name="KinGuard" DisplayName="KinGuard Family Safety" Type="ownProcess" Start="auto" Account="LocalSystem"
+                      ErrorControl="normal" Description="Parental controls (visible to the child).">
+        <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart"
+                            RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
+      </ServiceInstall>
+      <ServiceControl Name="KinGuard" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\SafeBoot\Minimal\KinGuard"><RegistryValue Type="string" Value="Service" /></RegistryKey>
+      <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Control\SafeBoot\Network\KinGuard"><RegistryValue Type="string" Value="Service" /></RegistryKey>
+    </Component>
+
+    <!-- Watchdog: same exe, second service with "-\-watchdog" arguments (needs its own component/File copy or a custom action). -->
+
+    <Component Id="TrayAutostart" Directory="INSTALLFOLDER" Guid="9E3D1C47-2B6F-4A8E-8C1D-7B2F5E4A3D22">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="KinGuardTray"
+                     Value="&quot;[INSTALLFOLDER]KinGuard.Tray.exe&quot;" Type="string" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="MainService" />
+      <ComponentRef Id="TrayAutostart" />
+    </Feature>
+  </Package>
+</Wix>
