@@ -20,9 +20,11 @@ public sealed record HardeningOptions
     public bool BlockUnmanagedBrowsers { get; init; } = true;
     /// <summary>Block VPN/proxy clients even when WebPolicy.blockVpnAndProxyApps is false, unless explicitly allowed.</summary>
     public bool BlockVpnAndProxyClients { get; init; } = true;
+    /// <summary>Block browser extensions in Edge/Chrome/Firefox via policy (VPN/proxy extensions).</summary>
+    public bool BlockBrowserExtensions { get; init; } = true;
 
     public static HardeningOptions Default { get; } = new();
-    public static HardeningOptions Off { get; } = new() { BlockUnmanagedBrowsers = false, BlockVpnAndProxyClients = false };
+    public static HardeningOptions Off { get; } = new() { BlockUnmanagedBrowsers = false, BlockVpnAndProxyClients = false, BlockBrowserExtensions = false };
 }
 
 /// <summary>Classifies an executable by name and (when known) full path. Pure; unit-tested.</summary>

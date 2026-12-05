@@ -1,5 +1,6 @@
 package com.kinguard.agent.enforce
 
+import com.kinguard.agent.systemService
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -18,7 +19,7 @@ object UsageCollector {
      *        so a child who moves the clock does not shift the query window.
      */
     fun today(ctx: Context, now: Instant, zone: ZoneId, wallOffsetMillis: Long): UsageToday {
-        val usm = ctx.getSystemService(UsageStatsManager::class.java) ?: return UsageToday()
+        val usm = ctx.systemService<UsageStatsManager>() ?: return UsageToday()
         val startTrusted = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
         val from = startTrusted + wallOffsetMillis
         val to = now.toEpochMilli() + wallOffsetMillis

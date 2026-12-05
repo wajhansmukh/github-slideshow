@@ -1,5 +1,6 @@
 package com.kinguard.agent.service
 
+import com.kinguard.agent.systemService
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -23,7 +24,7 @@ object Notifications {
     private const val ID_UNPAIRED = 4
 
     fun createChannels(ctx: Context) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val nm = ctx.systemService<NotificationManager>()
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_STATUS, ctx.getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW).apply {
                 setShowBadge(false)

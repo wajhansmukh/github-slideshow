@@ -1,0 +1,13 @@
+.gradle/
+build/
+*/build/
+local.properties
+.idea/
+*.iml
+captures/
+.kotlin/
+# Firebase config is per-project and optional (WebSocket works without it)
+app/google-services.json
+app/src/*/google-services.json
+*.jks
+*.keystore

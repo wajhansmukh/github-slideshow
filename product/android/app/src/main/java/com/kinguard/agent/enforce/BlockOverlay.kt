@@ -1,5 +1,6 @@
 package com.kinguard.agent.enforce
 
+import com.kinguard.agent.systemService
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
@@ -25,7 +26,7 @@ import java.time.format.FormatStyle
  * Always offers an emergency-call button on devices with telephony.
  */
 class BlockOverlay(private val service: KinAccessibilityService) {
-    private val wm = service.getSystemService(WindowManager::class.java)
+    private val wm = service.systemService<WindowManager>()
     private var view: View? = null
     private var shownFor: Pair<BlockReason, String?>? = null
 
@@ -55,7 +56,7 @@ class BlockOverlay(private val service: KinAccessibilityService) {
 
     private fun bind(v: View, d: Decision.Block, app: String?, zone: ZoneId) {
         val ctx = service
-        v.findViewById<TextView>(R.id.message).text = when (d.reason) {
+        v.requireViewById<TextView>(R.id.message).text = when (d.reason) {
             BlockReason.LOCKED -> ctx.getString(R.string.block_locked)
             BlockReason.PAUSED -> ctx.getString(R.string.block_paused)
             BlockReason.SCHEDULE_BLOCK_ALL -> ctx.getString(R.string.block_schedule, d.detail.orEmpty())
@@ -65,7 +66,7 @@ class BlockOverlay(private val service: KinAccessibilityService) {
             BlockReason.APP_LIMIT_REACHED -> ctx.getString(R.string.block_app_limit)
             BlockReason.DAILY_BUDGET_REACHED -> ctx.getString(R.string.block_budget)
         }
-        v.findViewById<TextView>(R.id.until).apply {
+        v.requireViewById<TextView>(R.id.until).apply {
             val until = d.until
             if (until != null) {
                 val fmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(ctx.resources.configuration.locales[0])
@@ -74,7 +75,7 @@ class BlockOverlay(private val service: KinAccessibilityService) {
             } else visibility = View.GONE
         }
 
-        val ask = v.findViewById<Button>(R.id.ask)
+        val ask = v.requireViewById<Button>(R.id.ask)
         val agent = KinGuardApp.graph.agent
         val (label, request) = when (d.reason) {
             BlockReason.APP_BLOCKED, BlockReason.NEEDS_APPROVAL, BlockReason.SCHEDULE_ALLOW_LIST ->
@@ -95,9 +96,9 @@ class BlockOverlay(private val service: KinAccessibilityService) {
             ask.setText(R.string.main_request_sent)
         }
 
-        v.findViewById<Button>(R.id.home).setOnClickListener { service.goHome() }
+        v.requireViewById<Button>(R.id.home).setOnClickListener { service.goHome() }
 
-        val emergency = v.findViewById<Button>(R.id.emergency)
+        val emergency = v.requireViewById<Button>(R.id.emergency)
         val hasPhone = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
         emergency.visibility = if (hasPhone) View.VISIBLE else View.GONE
         emergency.setOnClickListener {

@@ -1,5 +1,6 @@
 package com.kinguard.agent.enforce
 
+import com.kinguard.agent.systemService
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,7 +14,7 @@ class SystemApps(private val ctx: Context) {
     /** Never blocked, never counted: our agent and emergency calling (safety requirement). */
     fun alwaysAllowed(): Set<String> = buildSet {
         add(ctx.packageName)
-        runCatching { ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()?.let(::add)
+        runCatching { ctx.systemService<TelecomManager>()?.defaultDialerPackage }.getOrNull()?.let(::add)
         addAll(listOf("com.android.phone", "com.android.server.telecom", "com.android.emergency", "com.android.sos"))
     }
 
@@ -28,7 +29,7 @@ class SystemApps(private val ctx: Context) {
     ).mapNotNull { it.activityInfo?.packageName }.toSet()
 
     private fun inputMethods(): Set<String> = runCatching {
-        ctx.getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
+        ctx.systemService<InputMethodManager>().enabledInputMethodList.map { it.packageName }.toSet()
     }.getOrDefault(emptySet())
 
     private companion object {

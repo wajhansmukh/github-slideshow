@@ -128,6 +128,18 @@ public class BrowserPoliciesTests
     }
 
     [Fact]
+    public void GuestModeOff_AndExtensionsBlockedByDefault_Optional()
+    {
+        var v = BrowserPolicies.Build(new WebPolicy());
+        Assert.Equal(0, Find(v, BrowserPolicies.ChromeKey, "BrowserGuestModeEnabled").Value);
+        Assert.Equal(0, Find(v, BrowserPolicies.EdgeKey, "BrowserAddPersonEnabled").Value);
+        Assert.Equal("*", Find(v, BrowserPolicies.ChromeKey + @"\ExtensionInstallBlocklist", "1").Value);
+        Assert.Contains("blocked", (string)Find(v, BrowserPolicies.FirefoxKey, "ExtensionSettings").Value!);
+        var allowExt = BrowserPolicies.Build(new WebPolicy(), blockExtensions: false);
+        Assert.Equal(RegValueKind.Delete, Find(allowExt, BrowserPolicies.EdgeKey + @"\ExtensionInstallBlocklist", "1").Kind);
+    }
+
+    [Fact]
     public void UninstallList_CoversEverythingAndOnlyDeletes()
     {
         var all = BrowserPolicies.AllOwnedValues();

@@ -84,6 +84,35 @@ describe('isScheduleActive', () => {
   });
 });
 
+describe('isScheduleActive in the child time zone', () => {
+  const bed = s({ days: [0, 1, 2, 3, 4], start: '21:00', end: '06:30' });
+  it('evaluates in Asia/Dubai (UTC+4) regardless of runtime zone', () => {
+    // Sunday 2026-12-06 17:30Z = 21:30 in Dubai -> active.
+    expect(isScheduleActive(bed, new Date('2026-12-06T17:30:00Z'), 'Asia/Dubai')).toBe(true);
+    // Same instant in UTC is 17:30 -> not active.
+    expect(isScheduleActive(bed, new Date('2026-12-06T17:30:00Z'), 'UTC')).toBe(false);
+    // Monday 02:00Z = 06:00 Dubai, carried over from Sunday -> active; 02:30Z = 06:30 -> ended.
+    expect(isScheduleActive(bed, new Date('2026-12-07T02:00:00Z'), 'Asia/Dubai')).toBe(true);
+    expect(isScheduleActive(bed, new Date('2026-12-07T02:30:00Z'), 'Asia/Dubai')).toBe(false);
+  });
+  it('Friday night is not a school night in the UAE preset', () => {
+    // Friday 2026-12-11 18:00Z = 22:00 Dubai.
+    expect(isScheduleActive(bed, new Date('2026-12-11T18:00:00Z'), 'Asia/Dubai')).toBe(false);
+  });
+});
+
+describe('issue codes', () => {
+  it('every issue carries a translatable code', () => {
+    const issues = [
+      ...validateSchedule(s({ name: '', days: [], start: 'x', end: 'y' })),
+      ...validateSchedule(s({ start: '10:00', end: '10:00', days: [1, 1] })),
+    ];
+    expect(issues.map((i) => i.code).sort()).toEqual(
+      ['days_duplicate', 'days_required', 'end_format', 'name_required', 'same_time', 'start_format'].sort(),
+    );
+  });
+});
+
 describe('overlap detection', () => {
   it('detects overnight window overlapping a morning window the next day', () => {
     const bed = s({ id: 'bed', days: [0], start: '21:00', end: '07:00' });
@@ -102,6 +131,7 @@ describe('overlap detection', () => {
     const b = s({ id: 'b', name: 'B', days: [1], start: '11:00', end: '13:00' });
     const res = validateSchedules([a, b]);
     expect(res.a[0].field).toBe('overlap');
+    expect(res.a[0]).toMatchObject({ code: 'overlap', params: { other: 'B' } });
     expect(hasBlockingIssues(res)).toBe(false);
     expect(hasBlockingIssues(validateSchedules([s({ start: 'xx' })]))).toBe(true);
   });

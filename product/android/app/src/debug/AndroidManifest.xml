@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only: testOnly lets `adb shell dpm remove-active-admin` remove Device Owner.
+     Install with `adb install -t`. Never ship this to a child's device long-term. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:testOnly="true" />
+</manifest>

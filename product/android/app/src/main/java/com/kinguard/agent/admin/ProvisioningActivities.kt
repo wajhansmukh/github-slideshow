@@ -18,7 +18,7 @@ private fun Activity.savePairingCode(intent: Intent) {
         @Suppress("DEPRECATION") intent.getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE)
     }
     extras?.getString(EXTRA_PAIRING_CODE)?.let { code ->
-        getSharedPreferences("agent", MODE_PRIVATE).edit { putString("pendingPairingCode", code) }
+        getSharedPreferences("agent", android.content.Context.MODE_PRIVATE).edit { putString("pendingPairingCode", code) }
     }
 }
 

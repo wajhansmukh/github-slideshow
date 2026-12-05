@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../state/auth';
 import { I18nProvider, useI18n } from '../i18n';
+import { ServerProvider } from '../state/server';
 import { makeQueryClient } from '../state/queries';
 import { RealtimeProvider } from '../state/realtime';
 import { ToastHost } from '../state/toast';
@@ -15,7 +16,7 @@ import { colors } from '../ui/theme';
 function AppStack() {
   const { ready, session } = useAuth();
   const { t } = useI18n();
-  if (!ready) return <Loading label="Starting KinGuard" />;
+  if (!ready) return <Loading label={t('common.loading')} />;
   const signedIn = !!session;
   return (
     <RealtimeProvider enabled={signedIn}>
@@ -57,13 +58,15 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={qc}>
         <I18nProvider>
-          <AuthProvider>
-            <DirectionalRoot>
-              <StatusBar style="dark" />
-              <AppStack />
-              <ToastHost />
-            </DirectionalRoot>
-          </AuthProvider>
+          <ServerProvider>
+            <AuthProvider>
+              <DirectionalRoot>
+                <StatusBar style="dark" />
+                <AppStack />
+                <ToastHost />
+              </DirectionalRoot>
+            </AuthProvider>
+          </ServerProvider>
         </I18nProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

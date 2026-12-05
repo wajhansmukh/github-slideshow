@@ -80,6 +80,8 @@ export interface RegisterInput {
 export interface ApiClient {
   readonly mode: 'http' | 'mock';
   setToken(token: string | null): void;
+  /** GET /health (contract v1.1, outside /v1). Resolves true if the server answers 2xx. */
+  health(): Promise<boolean>;
 
   register(input: RegisterInput): Promise<RegisterResponse>;
   login(input: { email: string; password: string }): Promise<LoginResponse>;
@@ -125,13 +127,13 @@ export interface HttpClientOptions {
 export class HttpApiClient implements ApiClient {
   readonly mode = 'http' as const;
   private token: string | null = null;
-  private readonly baseUrl: string;
+  private baseUrl: string;
   private readonly fetchImpl: typeof fetch;
   private readonly WebSocketImpl?: typeof WebSocket;
   private readonly reconnectDelaysMs: number[];
 
   constructor(opts: HttpClientOptions) {
-    this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
+    this.baseUrl = normalizeBaseUrl(opts.baseUrl);
     this.fetchImpl = opts.fetchImpl ?? ((...args) => fetch(...args));
     this.WebSocketImpl = opts.WebSocketImpl ?? (typeof WebSocket !== 'undefined' ? WebSocket : undefined);
     this.reconnectDelaysMs = opts.reconnectDelaysMs ?? [1000, 2000, 5000, 10000, 30000];
@@ -139,6 +141,24 @@ export class HttpApiClient implements ApiClient {
 
   setToken(token: string | null) {
     this.token = token;
+  }
+
+  /** Change the server at runtime (Settings / login "Server address"). */
+  setBaseUrl(url: string) {
+    this.baseUrl = normalizeBaseUrl(url);
+  }
+
+  getBaseUrl(): string {
+    return this.baseUrl;
+  }
+
+  async health(): Promise<boolean> {
+    try {
+      const res = await this.fetchImpl(`${this.baseUrl}/health`, { method: 'GET' });
+      return res.ok;
+    } catch {
+      return false;
+    }
   }
 
   private async request<T>(
@@ -318,6 +338,27 @@ export function parseParentWsMessage(raw: string): ParentWsMessage | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Normalise a user-typed server address: trims, adds http:// when no scheme is
+ * given (home-network servers are often plain http), strips trailing slashes and
+ * a trailing /v1. Returns '' for input that is not a valid http(s) URL.
+ */
+export function normalizeBaseUrl(input: string): string {
+  let s = input.trim();
+  if (!s) return '';
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = `http://${s}`;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return '';
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+  if (!u.hostname) return '';
+  const path = u.pathname.replace(/\/+$/, '').replace(/\/v1$/, '');
+  return `${u.protocol}//${u.host}${path}`;
 }
 
 function enc(s: string) {

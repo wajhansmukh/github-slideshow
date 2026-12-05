@@ -1,5 +1,6 @@
 package com.kinguard.agent.enforce
 
+import com.kinguard.agent.systemService
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AppOpsManager
@@ -20,13 +21,13 @@ import com.kinguard.core.tamper.ProtectionSnapshot
 
 object ProtectionChecker {
     fun accessibilityEnabled(ctx: Context): Boolean {
-        val am = ctx.getSystemService(AccessibilityManager::class.java)
+        val am = ctx.systemService<AccessibilityManager>()
         return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { it.resolveInfo.serviceInfo.packageName == ctx.packageName }
     }
 
     fun usageAccessGranted(ctx: Context): Boolean {
-        val ops = ctx.getSystemService(AppOpsManager::class.java)
+        val ops = ctx.systemService<AppOpsManager>()
         val mode = if (Build.VERSION.SDK_INT >= 29) {
             ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
         } else {
@@ -37,7 +38,7 @@ object ProtectionChecker {
     }
 
     fun deviceAdminActive(ctx: Context): Boolean =
-        ctx.getSystemService(DevicePolicyManager::class.java).isAdminActive(ComponentName(ctx, KinDeviceAdminReceiver::class.java))
+        ctx.systemService<DevicePolicyManager>().isAdminActive(ComponentName(ctx, KinDeviceAdminReceiver::class.java))
 
     fun locationGranted(ctx: Context): Boolean =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -45,7 +46,7 @@ object ProtectionChecker {
     /** A VPN network exists that is not ours. */
     fun foreignVpnActive(ctx: Context): Boolean {
         if (DnsVpnService.running) return false
-        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val cm = ctx.systemService<ConnectivityManager>()
         @Suppress("DEPRECATION")
         return cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
     }

@@ -50,7 +50,9 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-            applicationIdSuffix = ".debug"
+            // Same package id as release so the adb / Device Owner commands in the README are identical.
+            // src/debug/AndroidManifest.xml marks debug builds testOnly, so `adb shell dpm
+            // remove-active-admin` can remove Device Owner during development.
         }
     }
 

@@ -82,6 +82,10 @@ export class MockApiClient implements ApiClient {
     this.token = token;
   }
 
+  async health() {
+    return true;
+  }
+
   // ---------- helpers ----------
   private async delay() {
     if (this.opts.latencyMs > 0) await new Promise((r) => setTimeout(r, this.opts.latencyMs));

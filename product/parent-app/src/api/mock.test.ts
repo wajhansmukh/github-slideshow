@@ -66,6 +66,7 @@ describe('MockApiClient', () => {
     const m = make();
     const c = await m.createChild({ displayName: 'Ava', birthYear: new Date().getFullYear() - 5 });
     expect(c.ageBand).toBe('under8');
+    expect(c.timeZone).toBe('Asia/Dubai');
     const code = await m.createPairingCode(c.id);
     expect(code.code).toMatch(/^[A-Z2-9]{8}$/);
   });

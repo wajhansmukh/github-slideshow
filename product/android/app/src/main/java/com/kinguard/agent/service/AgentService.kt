@@ -1,5 +1,6 @@
 package com.kinguard.agent.service
 
+import com.kinguard.agent.systemService
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -103,7 +104,7 @@ class AgentService : LifecycleService() {
         ServiceCompat.startForeground(this, Notifications.ID_STATUS, Notifications.status(this), types)
     }
 
-    private fun batteryPct(): Int = getSystemService(BatteryManager::class.java)
+    private fun batteryPct(): Int = systemService<BatteryManager>()
         .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
 
     override fun onDestroy() {

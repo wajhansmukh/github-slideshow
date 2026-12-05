@@ -109,3 +109,9 @@ Alerts the backend must create automatically: any `tamper` event (critical), dev
 - Schedule presets: UAE school days Mon–Fri (weekend Sat–Sun), bedtime.
 - Children's data hosted in a UAE cloud region; comply with Federal Decree-Law 26/2025 (Child Digital Safety) and PDPL. Verifiable parental consent for under-13s.
 - Anti-bypass is the top product priority (Android Device Owner restrictions, Windows standard account + browser/DoH/VPN blocking).
+
+## v1.3: integration fixes (Android/Windows personal-use build)
+- `Policy.timeZone` (copied from Child.timeZone, default "Asia/Dubai") is included in every policy sent to devices; pair response adds `childTimeZone`.
+- `Request` adds `eventId` (the id of the device `request` event that created it); `request_answer` command data adds `eventId`.
+- Device removal: `DELETE /v1/devices/:id` (parent JWT, own family only). If the device is online the server first sends Command `release` (data {}) and the device must undo all restrictions (Android: clear user restrictions, stop always-on VPN, clearDeviceOwnerApp; Windows: restore DNS/browser policies, stop and uninstall service) and ack, then its token is revoked. If offline, the token is revoked and `release` is delivered on next connect via a one-time release ticket.
+- Optional: `POST /v1/devices/push-token { provider: "fcm", token }` -> 204.

@@ -25,22 +25,31 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
   );
 }
 
+/** Base writing direction from the app language, so Arabic paragraphs that start with a Latin word stay RTL. */
+function useDir() {
+  const { isRTL } = useI18n();
+  return { writingDirection: isRTL ? ('rtl' as const) : ('ltr' as const) };
+}
+
 export function H1({ children }: { children: React.ReactNode }) {
+  const dir = useDir();
   return (
-    <Text style={styles.h1} accessibilityRole="header">
+    <Text style={[styles.h1, dir]} accessibilityRole="header">
       {children}
     </Text>
   );
 }
 export function H2({ children }: { children: React.ReactNode }) {
+  const dir = useDir();
   return (
-    <Text style={styles.h2} accessibilityRole="header">
+    <Text style={[styles.h2, dir]} accessibilityRole="header">
       {children}
     </Text>
   );
 }
 export function Body({ children, muted, style }: { children: React.ReactNode; muted?: boolean; style?: any }) {
-  return <Text style={[styles.body, muted && { color: colors.muted }, style]}>{children}</Text>;
+  const dir = useDir();
+  return <Text style={[styles.body, dir, muted && { color: colors.muted }, style]}>{children}</Text>;
 }
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -95,22 +104,23 @@ const buttonVariants: Record<ButtonVariant, { bg: string; fg: string; border: st
   ghost: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
 };
 
-export function Field({ label, error, hint, ...props }: TextInputProps & { label: string; error?: string | null; hint?: string }) {
+export function Field({ label, error, hint, style, ...props }: TextInputProps & { label: string; error?: string | null; hint?: string }) {
+  const dir = useDir();
   return (
     <View style={{ marginBottom: space.md }}>
-      <Text style={styles.label} nativeID={`lbl-${label}`}>
+      <Text style={[styles.label, dir]} nativeID={`lbl-${label}`}>
         {label}
       </Text>
       <TextInput
         accessibilityLabel={label}
         accessibilityHint={hint}
         placeholderTextColor={colors.muted}
-        style={[styles.input, error ? { borderColor: colors.danger } : null]}
         {...props}
+        style={[styles.input, error ? { borderColor: colors.danger } : null, style]}
       />
-      {hint && !error ? <Text style={styles.hint}>{hint}</Text> : null}
+      {hint && !error ? <Text style={[styles.hint, dir]}>{hint}</Text> : null}
       {error ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
+        <Text style={[styles.error, dir]} accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : null}
@@ -132,6 +142,7 @@ export function ToggleRow({
   onValueChange: (v: boolean) => void;
   disabled?: boolean;
 }) {
+  const dir = useDir();
   return (
     <Pressable
       onPress={() => !disabled && onValueChange(!value)}
@@ -142,8 +153,8 @@ export function ToggleRow({
       style={styles.toggleRow}
     >
       <View style={{ flex: 1, paddingEnd: space.md }}>
-        <Text style={styles.body}>{label}</Text>
-        {description ? <Text style={styles.hint}>{description}</Text> : null}
+        <Text style={[styles.body, dir]}>{label}</Text>
+        {description ? <Text style={[styles.hint, dir]}>{description}</Text> : null}
       </View>
       <Switch
         value={value}
@@ -191,13 +202,25 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Chip({ label, selected, onPress, accessibilityLabel }: { label: string; selected: boolean; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  accessibilityLabel,
+  role = 'checkbox',
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  accessibilityLabel?: string;
+  role?: 'checkbox' | 'radio';
+}) {
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="checkbox"
+      accessibilityRole={role}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, selected }}
       style={[styles.chip, selected && styles.chipSelected]}
     >
       <Text style={[styles.chipText, selected && { color: '#FFFFFF' }]}>{label}</Text>
@@ -238,8 +261,26 @@ export function Meter({ value, max, label }: { value: number; max: number; label
   );
 }
 
-export function Row({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
-  return <View style={[{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }, style]}>{children}</View>;
+export function Row({
+  children,
+  style,
+  accessibilityRole,
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+  accessibilityRole?: 'radiogroup';
+  accessibilityLabel?: string;
+}) {
+  return (
+    <View
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      style={[{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }, style]}
+    >
+      {children}
+    </View>
+  );
 }
 
 export function Loading({ label }: { label?: string }) {
@@ -334,6 +375,7 @@ export const styles = StyleSheet.create({
 
 /** Checkbox row with the whole row as touch target. */
 export function CheckRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const dir = useDir();
   return (
     <Pressable
       onPress={() => onChange(!checked)}
@@ -357,7 +399,7 @@ export function CheckRow({ label, checked, onChange }: { label: string; checked:
       >
         {checked ? <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 15, lineHeight: 18 }}>✓</Text> : null}
       </View>
-      <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
+      <Text style={[styles.body, dir, { flex: 1 }]}>{label}</Text>
     </Pressable>
   );
 }

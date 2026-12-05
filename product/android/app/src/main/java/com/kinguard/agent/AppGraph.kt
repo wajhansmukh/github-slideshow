@@ -18,6 +18,7 @@ import com.kinguard.core.model.Platform
 import com.kinguard.core.policy.EngineConfig
 import com.kinguard.core.policy.PolicyEngine
 import com.kinguard.core.queue.EventQueue
+import com.kinguard.core.util.TimeSource
 import com.kinguard.core.tamper.TamperMonitor
 import com.kinguard.core.web.NoCategories
 import com.kinguard.core.web.VisitReporter
@@ -54,7 +55,7 @@ class AppGraph(val context: Context) {
 
     val api = ApiClient(http, BuildConfig.API_BASE_URL, vault) { serverMillis -> agent.onServerTime(serverMillis) }
 
-    val queue = EventQueue(FileEventStore(File(context.filesDir, "events.json")), { clock.now() })
+    val queue = EventQueue(FileEventStore(File(context.filesDir, "events.json")), TimeSource { clock.now() })
 
     val systemApps = SystemApps(context)
 

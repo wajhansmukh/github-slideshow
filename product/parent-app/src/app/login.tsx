@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { View } from 'react-native';
 import { IS_MOCK } from '../api';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { ServerSettings } from '../components/ServerSettings';
 import { useI18n } from '../i18n';
 import { useAuth } from '../state/auth';
 import { Body, Button, Card, ErrorBox, Field, H1, Screen } from '../ui/components';
@@ -17,6 +18,7 @@ export default function Login() {
   const [password, setPassword] = useState(IS_MOCK ? 'demo-password' : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [showServer, setShowServer] = useState(false);
 
   const submit = async () => {
     setBusy(true);
@@ -47,6 +49,16 @@ export default function Login() {
         <Link href="/signup" style={{ color: colors.primary, fontSize: 16, padding: space.sm, textAlign: 'center' }} accessibilityRole="link">
           {t('login.toSignup')}
         </Link>
+        {!IS_MOCK ? (
+          <>
+            <Button label={t(showServer ? 'srv.hide' : 'srv.show')} variant="ghost" onPress={() => setShowServer((v) => !v)} />
+            {showServer ? (
+              <Card>
+                <ServerSettings />
+              </Card>
+            ) : null}
+          </>
+        ) : null}
       </View>
     </Screen>
   );

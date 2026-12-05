@@ -2,6 +2,7 @@ package com.kinguard.agent
 
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.kinguard.agent.admin.DeviceOwnerPolicies
 import com.kinguard.agent.service.AgentService
 import com.kinguard.agent.service.Notifications
 import com.kinguard.agent.vpn.DnsVpnService
@@ -133,8 +134,7 @@ class Agent(private val g: AppGraph) {
     /**
      * 401 / WS close 4001: the parent removed this device or the token was revoked. The server is
      * the source of truth, so the agent stops enforcing and tells the child (it never silently
-     * keeps restricting an unmanaged device). Device Owner, if set, is released by the parent
-     * from the parent app flow (see CONTRACT-NOTES.md, "unpair").
+     * keeps restricting an unmanaged device). Device Owner, if set, is released too.
      */
     fun onUnauthorized() {
         if (!g.prefs.isPaired) return
@@ -145,6 +145,7 @@ class Agent(private val g: AppGraph) {
         g.socket.stop()
         g.uploader.stop()
         DnsVpnService.stop(g.context)
+        DeviceOwnerPolicies.release(g.context)
         g.enforcer.evaluate()
         Notifications.unpaired(g.context)
         g.context.stopService(AgentService.intent(g.context))

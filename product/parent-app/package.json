@@ -5,6 +5,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.1.1",
+    "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.34",
@@ -27,11 +28,11 @@
     "start": "expo start",
     "web": "expo start --web",
     "web:mock": "EXPO_PUBLIC_MOCK=1 expo start --web",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "android:apk": "eas build --platform android --profile preview --local"
   },
   "private": true
 }

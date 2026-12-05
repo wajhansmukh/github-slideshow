@@ -1,5 +1,6 @@
 package com.kinguard.agent.vpn
 
+import com.kinguard.agent.systemService
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -136,7 +137,7 @@ class DnsVpnService : VpnService() {
     }
 
     private fun upstreamServers(): List<InetAddress> {
-        val cm = getSystemService(ConnectivityManager::class.java)
+        val cm = systemService<ConnectivityManager>()
         @Suppress("DEPRECATION")
         val fromNetworks = cm.allNetworks
             .filter { n -> cm.getNetworkCapabilities(n)?.let { !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } == true }

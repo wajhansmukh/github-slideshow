@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, HttpApiClient, parseParentWsMessage, toPolicyInput } from './client';
+import { ApiError, HttpApiClient, normalizeBaseUrl, parseParentWsMessage, toPolicyInput } from './client';
 import { buildPresetPolicy } from '../domain/presets';
 
 const CHILD = '11111111-1111-4111-8111-111111111111';
@@ -183,5 +183,36 @@ describe('toPolicyInput', () => {
     const input = toPolicyInput(p);
     expect(input).not.toHaveProperty('version');
     expect(input.childId).toBe(CHILD);
+  });
+});
+
+describe('normalizeBaseUrl / runtime server address', () => {
+  it('accepts LAN addresses and VPS URLs', () => {
+    expect(normalizeBaseUrl('192.168.1.20:3000')).toBe('http://192.168.1.20:3000');
+    expect(normalizeBaseUrl(' https://kinguard.example.org/ ')).toBe('https://kinguard.example.org');
+    expect(normalizeBaseUrl('http://nas.local:3000/v1/')).toBe('http://nas.local:3000');
+    expect(normalizeBaseUrl('https://example.org/kinguard/')).toBe('https://example.org/kinguard');
+  });
+  it('rejects junk and non-http schemes', () => {
+    expect(normalizeBaseUrl('')).toBe('');
+    expect(normalizeBaseUrl('ftp://x.org')).toBe('');
+    expect(normalizeBaseUrl('http://')).toBe('');
+  });
+  it('setBaseUrl switches the server used for requests and health', async () => {
+    const f = mockFetch(200, []);
+    const c = client(f);
+    c.setBaseUrl('10.0.0.5:8080');
+    await c.listChildren();
+    expect(f.mock.calls[0][0]).toBe('http://10.0.0.5:8080/v1/children');
+    expect(await c.health()).toBe(true);
+    expect(f.mock.calls[1][0]).toBe('http://10.0.0.5:8080/health');
+    const down = new HttpApiClient({ baseUrl: 'http://x', fetchImpl: (async () => { throw new Error('ECONNREFUSED'); }) as any });
+    expect(await down.health()).toBe(false);
+  });
+  it('sends timeZone when creating a child', async () => {
+    const f = mockFetch(200, { ...child, timeZone: 'Asia/Dubai' });
+    const created = await client(f).createChild({ displayName: 'Maya', birthYear: 2016, timeZone: 'Asia/Dubai' });
+    expect(created.timeZone).toBe('Asia/Dubai');
+    expect(JSON.parse(f.mock.calls[0][1]!.body as string)).toMatchObject({ timeZone: 'Asia/Dubai' });
   });
 });

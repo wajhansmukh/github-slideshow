@@ -25,7 +25,9 @@ public static class BrowserPolicies
     public const string WindowsDnsKey = @"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient";
     public const string WindowsProxyKey = @"SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\Internet Settings";
 
-    public static IReadOnlyList<RegistryPolicyValue> Build(WebPolicy web)
+    /// <param name="blockExtensions">Block all browser extensions (VPN/proxy extensions are the #1 browser loophole).
+    /// The parent can later allow-list specific extension ids by editing ExtensionInstallAllowlist.</param>
+    public static IReadOnlyList<RegistryPolicyValue> Build(WebPolicy web, bool blockExtensions = true)
     {
         var list = new List<RegistryPolicyValue>();
         void Dw(string k, string n, int v) => list.Add(new(k, n, RegValueKind.DWord, v));
@@ -40,6 +42,12 @@ public static class BrowserPolicies
             Dw(key, "BuiltInDnsClientEnabled", 0);
             Str(key, "ProxyMode", "system");
 
+            // Guest windows / new profiles: still covered by HKLM policies, but they are used to hide activity and
+            // to install extensions in a fresh profile, so turn them off.
+            Dw(key, "BrowserGuestModeEnabled", 0);
+            Dw(key, "BrowserAddPersonEnabled", 0);
+            if (blockExtensions) Str(key + @"\ExtensionInstallBlocklist", "1", "*"); else Del(key + @"\ExtensionInstallBlocklist", "1");
+
             if (web.SafeSearch) Dw(key, "ForceGoogleSafeSearch", 1); else Del(key, "ForceGoogleSafeSearch");
             // 0 = off, 1 = moderate, 2 = strict
             if (web.YoutubeRestricted) Dw(key, "ForceYouTubeRestrict", 2); else Del(key, "ForceYouTubeRestrict");
@@ -52,6 +60,8 @@ public static class BrowserPolicies
         Dw(FirefoxKey + @"\DNSOverHTTPS", "Locked", 1);
         Str(FirefoxKey + @"\Proxy", "Mode", "system");
         Dw(FirefoxKey + @"\Proxy", "Locked", 1);
+        if (blockExtensions) Str(FirefoxKey, "ExtensionSettings", "{\"*\":{\"installation_mode\":\"blocked\"}}");
+        else Del(FirefoxKey, "ExtensionSettings");
 
         // Windows 11 system DoH: 1 = prohibit DoH.
         Dw(WindowsDnsKey, "DoHPolicy", 1);

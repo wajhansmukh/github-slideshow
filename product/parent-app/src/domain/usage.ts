@@ -1,26 +1,4 @@
-import type { Activity, Policy, WebCategory } from '../api/schemas';
-
-export const CATEGORY_LABELS: Record<WebCategory, { label: string; hint: string }> = {
-  adult: { label: 'Adult content', hint: 'Pornography and explicit material' },
-  gambling: { label: 'Gambling', hint: 'Betting, casinos, lotteries' },
-  violence: { label: 'Violence', hint: 'Graphic or gory content' },
-  drugs: { label: 'Drugs', hint: 'Drug and alcohol promotion' },
-  weapons: { label: 'Weapons', hint: 'Weapon sales and how-tos' },
-  social_media: { label: 'Social media', hint: 'TikTok, Instagram, Snapchat, etc.' },
-  gaming: { label: 'Gaming', hint: 'Online game sites and stores' },
-  streaming: { label: 'Video streaming', hint: 'Netflix, Twitch, etc. (YouTube has its own toggle)' },
-  dating: { label: 'Dating', hint: 'Dating and hookup sites' },
-  proxy_vpn: { label: 'Proxies & VPN sites', hint: 'Sites used to get around filters' },
-  malware: { label: 'Malware & phishing', hint: 'Known dangerous sites' },
-  chat: { label: 'Chat & forums', hint: 'Anonymous chat rooms and forums' },
-};
-
-export function localDateKey(d: Date = new Date()): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+import type { Activity, Policy } from '../api/schemas';
 
 export function minutesUsedOn(activity: Activity | undefined, date: string): number {
   if (!activity) return 0;
@@ -30,14 +8,6 @@ export function minutesUsedOn(activity: Activity | undefined, date: string): num
 export function effectiveBudget(policy: Policy | undefined): number | null {
   if (!policy || policy.dailyBudgetMinutes == null) return null;
   return policy.dailyBudgetMinutes + (policy.bonusMinutesToday ?? 0);
-}
-
-export function formatMinutes(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  if (h === 0) return `${m} min`;
-  if (m === 0) return `${h} h`;
-  return `${h} h ${m} min`;
 }
 
 export function usageByDay(activity: Activity | undefined): Array<{ date: string; minutes: number }> {

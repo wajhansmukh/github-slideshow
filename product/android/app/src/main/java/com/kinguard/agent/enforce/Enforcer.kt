@@ -2,6 +2,8 @@ package com.kinguard.agent.enforce
 
 import com.kinguard.agent.AppGraph
 import com.kinguard.agent.Config
+import com.kinguard.agent.systemService
+import com.kinguard.agent.admin.DeviceOwnerPolicies
 import com.kinguard.agent.service.Notifications
 import com.kinguard.core.model.EventData
 import com.kinguard.core.model.KinJson
@@ -26,6 +28,7 @@ import java.time.LocalDate
 class Enforcer(private val g: AppGraph) {
     private val lane = Dispatchers.Default.limitedParallelism(1)
     private val ignored by lazy { g.systemApps.ignoredForForeground() }
+    private val alwaysAllowed by lazy { g.systemApps.alwaysAllowed() }
 
     @Volatile var foreground: String? = null
         private set
@@ -72,6 +75,8 @@ class Enforcer(private val g: AppGraph) {
         val fg = foreground
         val d = g.engine.decide(now, zone, fg, usage, state.policy, state)
         _decision.value = d
+        // Device Owner: hard-suspend blocked apps (no-op when not owner or unchanged).
+        DeviceOwnerPolicies.syncSuspended(g.context, state, now, alwaysAllowed)
 
         when (d) {
             is Decision.Block -> KinAccessibilityService.showBlock(d, fg, zone)
@@ -87,7 +92,7 @@ class Enforcer(private val g: AppGraph) {
         val locked = d is Decision.Block && d.reason in setOf(BlockReason.LOCKED, BlockReason.PAUSED, BlockReason.SCHEDULE_BLOCK_ALL)
         if (locked != lastLocked) {
             lastLocked = locked
-            g.context.getSystemService(android.app.NotificationManager::class.java)
+            g.context.systemService<android.app.NotificationManager>()
                 .notify(Notifications.ID_STATUS, Notifications.status(g.context, locked))
         }
     }

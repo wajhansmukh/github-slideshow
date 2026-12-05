@@ -1,5 +1,6 @@
 package com.kinguard.agent.admin
 
+import com.kinguard.agent.systemService
 import android.Manifest
 import android.app.admin.DevicePolicyManager
 import android.content.Context
@@ -8,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.UserManager
 import android.util.Log
+import com.kinguard.agent.BuildConfig
 import com.kinguard.agent.R
 import com.kinguard.core.command.DeviceState
 import com.kinguard.core.model.AppAction
@@ -31,6 +33,7 @@ object DeviceOwnerPolicies {
         add(UserManager.DISALLOW_FACTORY_RESET)            // wipe the phone to remove controls
         add(UserManager.DISALLOW_SAFE_BOOT)                // Safe Mode disables third-party apps
         add(UserManager.DISALLOW_ADD_USER)                 // second/guest user without controls
+        @Suppress("DEPRECATION")
         add(UserManager.DISALLOW_ADD_MANAGED_PROFILE)      // work-profile "app cloner" sandboxes
         add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)  // sideloaded VPNs, browsers, cloned apps
         if (Build.VERSION.SDK_INT >= 29) add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY)
@@ -38,15 +41,17 @@ object DeviceOwnerPolicies {
         add(UserManager.DISALLOW_CONFIG_VPN)               // switch VPN off / to another VPN
         if (Build.VERSION.SDK_INT >= 29) add(UserManager.DISALLOW_CONFIG_PRIVATE_DNS) // DoT bypass of DNS filter
         add(UserManager.DISALLOW_APPS_CONTROL)             // force-stop / clear data / disable KinGuard
-        add(UserManager.DISALLOW_DEBUGGING_FEATURES)       // adb uninstall / pm disable
+        // adb uninstall / pm disable / dpm remove-active-admin. Debug builds keep adb so a parent
+        // doing a personal install can update and remove the app (see README).
+        if (!BuildConfig.DEBUG) add(UserManager.DISALLOW_DEBUGGING_FEATURES)
     }
 
     fun isOwner(ctx: Context): Boolean =
-        ctx.getSystemService(DevicePolicyManager::class.java).isDeviceOwnerApp(ctx.packageName)
+        ctx.systemService<DevicePolicyManager>().isDeviceOwnerApp(ctx.packageName)
 
     fun applyIfOwner(ctx: Context) {
         if (!isOwner(ctx)) return
-        val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
+        val dpm = ctx.systemService<DevicePolicyManager>()
         val admin = KinDeviceAdminReceiver.component(ctx)
         fun step(name: String, block: () -> Unit) = runCatching(block).onFailure { Log.w(TAG, "$name failed", it) }
 
@@ -89,7 +94,7 @@ object DeviceOwnerPolicies {
             .filter { it !in granted && it !in alwaysAllowed && it != ctx.packageName }
             .toSet()
         if (want == lastSuspended) return
-        val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
+        val dpm = ctx.systemService<DevicePolicyManager>()
         val admin = KinDeviceAdminReceiver.component(ctx)
         runCatching {
             val toRelease = (lastSuspended - want).toTypedArray()
@@ -103,7 +108,7 @@ object DeviceOwnerPolicies {
     /** Parent removed the device: give the phone back as a normal, unmanaged device. */
     fun release(ctx: Context) {
         if (!isOwner(ctx)) return
-        val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
+        val dpm = ctx.systemService<DevicePolicyManager>()
         val admin = KinDeviceAdminReceiver.component(ctx)
         runCatching {
             if (lastSuspended.isNotEmpty()) dpm.setPackagesSuspended(admin, lastSuspended.toTypedArray(), false)

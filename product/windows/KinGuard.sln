@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{09DA4604
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KinGuard.Core.Tests", "tests\KinGuard.Core.Tests\KinGuard.Core.Tests.csproj", "{B6CB9979-D8D9-4BD5-8518-08E0ADC0D00A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KinGuard.Service", "src\KinGuard.Service\KinGuard.Service.csproj", "{34B6F34F-7B7B-4BAC-BD23-5AD19DCD3056}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -28,9 +30,14 @@ Global
 		{B6CB9979-D8D9-4BD5-8518-08E0ADC0D00A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B6CB9979-D8D9-4BD5-8518-08E0ADC0D00A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B6CB9979-D8D9-4BD5-8518-08E0ADC0D00A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{34B6F34F-7B7B-4BAC-BD23-5AD19DCD3056}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{34B6F34F-7B7B-4BAC-BD23-5AD19DCD3056}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{34B6F34F-7B7B-4BAC-BD23-5AD19DCD3056}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{34B6F34F-7B7B-4BAC-BD23-5AD19DCD3056}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{43EA2BB6-6C1E-4374-A3FB-07EF9626B0F4} = {5FE22F43-31D8-4939-A20B-1C0A992B5F05}
 		{B6CB9979-D8D9-4BD5-8518-08E0ADC0D00A} = {09DA4604-294C-45DF-AE82-531467B0019A}
+		{34B6F34F-7B7B-4BAC-BD23-5AD19DCD3056} = {5FE22F43-31D8-4939-A20B-1C0A992B5F05}
 	EndGlobalSection
 EndGlobal
