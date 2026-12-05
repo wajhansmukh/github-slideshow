@@ -100,13 +100,29 @@ if you want Play Store access.
 | Build | Update | Remove Device Owner and uninstall |
 |---|---|---|
 | **Debug** (`-t`, testOnly, adb kept) | `adb install -r -t app-gms-debug.apk` | `adb shell dpm remove-active-admin com.kinguard.agent/.admin.KinDeviceAdminReceiver` then `adb uninstall com.kinguard.agent` |
-| **Release** (signed, adb blocked) | Not possible yet. In-app self-update is an open item (CONTRACT-NOTES) | Remove the device from the family. When the backend revokes the device token, the agent gets 401 / WS 4001 and **releases Device Owner itself**, then you uninstall it normally. Until the backend has a "remove device" endpoint, revoke it in the database: `UPDATE devices SET revoked_at = now() WHERE id = '<deviceId>';` |
+| **Release** (signed, adb blocked) | Not possible yet. In-app self-update is an open item (CONTRACT-NOTES) | **Remove the device in the parent app** (`DELETE /v1/devices/:id`, contract v1.3). See "Parent-authorised removal" below, then uninstall KinGuard normally. |
+
+#### Parent-authorised removal (the `release` command)
+
+When a parent removes the device, the backend sends the Command `release`. If the phone is
+offline, it is delivered on the next connect. The agent then does the following, in this order:
+1. acks the command, so the server can revoke the token;
+2. clears every Device Owner user restriction, unsuspends apps, allows uninstalling, turns off
+   the always-on VPN, and re-allows manual date/time;
+3. wipes local policy/state and the event queue, stops the DNS VPN, closes the socket, and stops
+   the foreground service;
+4. shows "Monitoring has been removed from this device" (English and Arabic);
+5. calls `clearDeviceOwnerApp` (or `removeActiveAdmin` on the Accessibility path).
+
+The phone is now an ordinary phone and KinGuard can be uninstalled from Settings. A revoked
+token (401 / WebSocket close 4001) triggers the same teardown, so a device is never left
+restricted after it stops being managed.
 
 > Trade-off: a debug build keeps USB debugging available. A child with a computer and adb
 > knowledge could use it to remove KinGuard (KinGuard reports `admin_removed`). Switch to a
-> release build signed with **your own key** once you are happy with the setup, and keep that
-> key safe. Factory reset is blocked, so revoking the device on the server is the only way to
-> free a phone that runs a release build.
+> release build signed with **your own key** once you are happy with the setup. Factory reset is
+> blocked, so on a release build **removing the device in the parent app (`release`) is the way
+> to free the phone**. Keep your backend and parent account available.
 
 ---
 
@@ -126,7 +142,7 @@ opens:
 | `DISALLOW_CONFIG_PRIVATE_DNS` + `setGlobalPrivateDnsModeOpportunistic` | Private DNS (DoT) that skips the filter |
 | `setUninstallBlocked(us)` + `DISALLOW_APPS_CONTROL` | Uninstalling, force-stopping or clearing KinGuard's data |
 | `DISALLOW_DEBUGGING_FEATURES` (release builds only) | Removal with adb (`pm uninstall`, `dpm remove-active-admin`) |
-| `setPackagesSuspended` for apps with `block` / `requiresApproval` rules | Blocked apps can't open at all, even if Accessibility is off |
+| `setPackagesSuspended` for apps with specific `block` / `requiresApproval` rules | Blocked apps can't open at all, even if Accessibility is off (the `"*"` wildcard is enforced by the overlay) |
 | `setDeviceOwnerLockScreenInfo` | Disclosure: "This device is managed by your family with KinGuard." |
 
 **QR provisioning** is an alternative to adb, also on a freshly reset phone: tap the welcome
@@ -162,10 +178,12 @@ filter, budgets, schedules. What is weaker without Device Owner:
 
 ```
 product/android
-├── core/   pure Kotlin/JVM, no Android deps, fully unit-tested (95 tests)
+├── tools/build_categories.py   UT1 lists -> categories.kgcb (stdlib-only Python)
+├── core/   pure Kotlin/JVM, no Android deps, fully unit-tested (108 tests)
 │   ├── model/      Contract JSON (kotlinx.serialization): Policy, Event, Command, PairResponse...
 │   ├── policy/     PolicyEngine: (now, zone, foregroundApp, usageToday, policy, state) -> Allow | Block(reason)
-│   ├── web/        WebFilter (allow/block lists + subdomains, categories via CategoryLookup,
+│   ├── web/        WebFilter (allow/block lists + subdomains, categories via CategoryLookup /
+│   │               BloomCategoryLookup + CategoryPack (KGCB format),
 │   │               SafeSearch / YouTube Restricted rewrites, DoH bypass blocking), VisitReporter
 │   ├── dns/        DNS wire format + IPv4/UDP framing + DnsFilterEngine (for the VpnService)
 │   ├── tamper/     TrustedClock (server-anchored monotonic time, clock-change detection),
@@ -230,6 +248,45 @@ cd product/android
 The root build uses AGP 8.7.3 and Kotlin 2.1.20. `core/settings.gradle.kts` lets `core` build on
 its own in environments without Google Maven or the Android SDK.
 
+## 4a. Website categories (UT1 lists, CC BY-SA 4.0)
+
+Category blocking (`blockedCategories`) uses a compact on-device pack, `categories.kgcb`. It is a
+set of per-category Bloom filters with about 0.1% false positives per probe, about 1.8 bytes per
+domain, and is read by `core` `BloomCategoryLookup`. The lookup is pluggable (`CategoryLookup`).
+The parent's `allowDomains` override false positives.
+
+- **Source:** *Blacklists UT1*, Université Toulouse Capitole (Fabrice Prigent),
+  <https://dsi.ut-capitole.fr/blacklists/>. **Licence: Creative Commons BY-SA 4.0.** Attribution
+  is required, and the generated pack is a derivative under the same licence. Show this credit
+  in the app's about/licences screen if you distribute the APK beyond your own family.
+- **Build it:**
+  ```bash
+  ./gradlew :app:buildCategories                                     # official UT1 tarballs
+  ./gradlew :app:buildCategories -Pkinguard.categoriesSource=mirror  # GitHub mirror olbat/ut1-blacklists
+  ./gradlew :app:assembleGmsDebug -Pkinguard.categories=true         # build pack + APK in one go
+  # or directly: python3 tools/build_categories.py --out app/build/generated/categories/categories.kgcb
+  ```
+  Output goes to `app/build/generated/categories/` and is packaged as an uncompressed asset. If
+  the asset is missing, category blocking is simply off. Domain lists, SafeSearch and DoH
+  blocking still work.
+- **Mapping:** adult<-`adult`; gambling<-`gambling`; drugs<-`drogue`; dating<-`dating`;
+  proxy_vpn<-`vpn`+`redirector`; malware<-`malware`+`phishing`+`cryptojacking`;
+  social_media<-`social_networks`; gaming<-`games`; streaming<-`audio-video`; chat<-`chat`;
+  violence<-`agressif`. UT1 has no `weapons` list.
+- **Measured (mirror, 2026-12-05):** 11 categories, about 5.05 M domains in total (adult 4.59 M),
+  giving an 8.9 MB pack built in about 40 s. The official UT1 host was blocked from this build
+  environment; the mirror worked.
+
+## 4b. App approval mode (contract v1.4)
+
+`AppRule { appId: "*", action: "block", requiresApproval: true }` blocks every app without a
+specific rule until the parent approves it. The child sees "This app needs your parent's
+approval" with an **Ask to use this app** button, which sends an `unblock_app` request. An
+approval applies immediately as a temporary grant; the server then adds an explicit `allow`
+rule. Specific rules always win over `"*"`. KinGuard itself, the dialer and emergency apps, the
+launcher, system UI, keyboards, Settings and Contacts are exempt. Preinstalled consumer apps
+(browser, video, store) are **not** exempt.
+
 ## 5. Bypass-hardening checklist
 
 | Bypass | Device Owner path | Accessibility-only path |
@@ -246,8 +303,8 @@ its own in environments without Google Maven or the Android SDK.
 | Sideloading | Blocked (after our install) | Not preventable |
 | adb | Blocked in release builds | Not preventable |
 
-Not covered yet: Device Owner self-update, FRP account binding, category feed (the lookup ships
-empty), parent PIN for on-device actions. See CONTRACT-NOTES.
+Not covered yet: Device Owner self-update, FRP account binding, and a parent PIN for on-device
+actions. See CONTRACT-NOTES.
 
 ## 6. Store publication (deferred, kept for later)
 
@@ -278,7 +335,9 @@ empty), parent PIN for on-device actions. See CONTRACT-NOTES.
 
 ## 7. Verification status
 
-- `core`: **95 unit tests pass** (`./gradlew -p core test`, JDK 21, Kotlin 2.1.20).
+- `core`: **108 unit tests pass** (`./gradlew -p core test`, JDK 21, Kotlin 2.1.20). One of
+  them is an optional smoke test that runs only when `KINGUARD_CATEGORY_PACK` points at a real
+  pack; it passed against the 8.9 MB UT1 pack built here.
 - `app`: **not built with AGP here** (no Android SDK and no Google Maven in this environment). All
   Kotlin sources (main + gms + fire) were type-checked against the Android 15 (API 35) framework
   jar, using stubs for the AndroidX / Material / Play Services signatures. Resources, the

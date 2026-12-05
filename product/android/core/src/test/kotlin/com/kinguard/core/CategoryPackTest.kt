@@ -73,3 +73,16 @@ class CategoryPackTest {
         assertFailsWith<IllegalArgumentException> { CategoryPack.read("NOPE....".byteInputStream()) }
     }
 }
+
+/** Optional smoke test against a real generated pack: KINGUARD_CATEGORY_PACK=/path/categories.kgcb */
+class RealCategoryPackTest {
+    @Test fun `real UT1 pack classifies well-known domains`() {
+        val path = System.getenv("KINGUARD_CATEGORY_PACK") ?: return
+        val lookup = File(path).inputStream().use { BloomCategoryLookup.from(it) }
+        assertTrue("adult" in lookup.categoriesFor("www.pornhub.com"))
+        assertTrue("gambling" in lookup.categoriesFor("www.bet365.com"))
+        for (clean in listOf("www.google.com", "en.wikipedia.org", "www.khanacademy.org", "www.bbc.co.uk")) {
+            assertTrue(lookup.categoriesFor(clean).none { it == "adult" || it == "gambling" }, "$clean misclassified: ${lookup.categoriesFor(clean)}")
+        }
+    }
+}

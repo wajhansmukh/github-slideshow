@@ -9,9 +9,8 @@ does. Items marked **NEEDS BACKEND** or **NEEDS DECISION** need someone outside 
    (v1.1). The agent resolves it as `policy.timeZone` -> `childTimeZone` from the pair response ->
    **`Asia/Dubai`** (v1.2 default). It deliberately does *not* use the device's own zone, so
    changing the phone's time zone cannot move bedtime or reset the budget.
-   - **NEEDS BACKEND:** the backend does not send `Child.timeZone` to devices yet. Proposed
-     additive fields: `Policy.timeZone` and `childTimeZone` in `POST /v1/devices/pair`.
-   - v1.1 says "missing = UTC" but v1.2 sets the default to Asia/Dubai. The agent follows v1.2.
+   - v1.3 sends `Policy.timeZone` and the pair response's `childTimeZone`; the agent reads both.
+     The Asia/Dubai fallback only applies to pre-v1.3 servers.
    - The backend currently stores the bonus date in UTC (`bonus_date = now() at time zone 'utc'`).
      Between 00:00 and 04:00 Dubai time the server and the agent can disagree on which day a bonus
      belongs to. The server should compute it in `Child.timeZone`.
@@ -43,12 +42,10 @@ does. Items marked **NEEDS BACKEND** or **NEEDS DECISION** need someone outside 
     `policy_applied(currentVersion)`. A policy for a different `childId` is rejected and acked.
 11. `unlock` while `policy.paused` is true overrides the pause **for that policy version only**.
     The server should also clear `paused` in the next policy.
-12. **`request_answer` mapping.** The backend's `requestId` is its own UUID, not the id of the
-    `request` Event the device sent. The agent matches by `requestId`, then by an optional
-    `eventId`, then by "the only pending request". If none of these matches, it acks and relies on
-    the follow-up `policy_update`, which the backend uses to fold approvals in anyway.
-    **NEEDS BACKEND (small):** add `eventId` to the `request_answer` data. Pending requests expire
-    after 24 hours.
+12. **`request_answer` mapping (v1.3):** the agent matches on `eventId` (the id of its own
+    `request` event), and on `requestId` only if a server reuses the event id. The earlier
+    "only pending request" guess has been removed. Unmatched answers are acked and the follow-up
+    `policy_update` carries the approval. Pending requests expire after 24 hours.
 13. An approved `more_time` with no minutes uses the requested minutes, or 15 if none were requested.
     `unblock_*` with no minutes lasts until the end of the day in the child zone.
 14. **Events are uploaded through `POST /v1/devices/events`** (batched, from the offline queue).
@@ -71,14 +68,12 @@ does. Items marked **NEEDS BACKEND** or **NEEDS DECISION** need someone outside 
 
 ## Pairing, unpairing, push
 
-20. **401, or WebSocket close 4001 (device revoked):** the agent stops enforcing, clears its
-    state, **releases Device Owner**, and tells the child. The server is the source of truth.
-    **NEEDS BACKEND:** there is no parent endpoint to remove a device yet (for example
-    `DELETE /v1/children/:id/devices/:deviceId` setting `revoked_at`). Until it exists, a release
-    build of the app can only be removed by revoking the device in the database (see README).
-21. **Push token:** the contract has no endpoint for it. The `gms` build calls the proposed
-    `POST /v1/devices/push-token {provider:"fcm", token}` only if Firebase is configured, and
-    treats a 404 as "WebSocket only". FCM is **optional**. Personal installs use the WebSocket only.
+20. **`release` command (v1.3, `DELETE /v1/devices/:id`):** the agent acks first, then
+    clears restrictions and always-on VPN, wipes state and the queue, stops the service, shows
+    "monitoring removed", and finally calls `clearDeviceOwnerApp` (or `removeActiveAdmin`).
+    Re-delivery only re-acks. A 401 or WebSocket close 4001 (token revoked) runs the same teardown.
+21. **Push token:** `POST /v1/devices/push-token` is optional in v1.3. The `gms` build calls it
+    only if Firebase is configured, and treats a 404 as "WebSocket only". FCM is **optional**. Personal installs use the WebSocket only.
 22. The contract (v1.1) plans a one-time WebSocket ticket. The agent still uses `?token=` and
     the change is a single line in `AgentSocket.connect()`.
 23. The provisioning QR can carry the pairing code in the admin extras as
@@ -87,10 +82,22 @@ does. Items marked **NEEDS BACKEND** or **NEEDS DECISION** need someone outside 
 ## Open decisions
 
 - **NEEDS DECISION: parent-only on-device actions.** There is no parent PIN in the contract.
-  Unpairing and removing Device Owner on the device therefore depend on the server revoking the
-  device (item 20) or on adb with a debug build.
+  Removal works through the parent app (`release`, item 20). There is no offline, on-device
+  override.
 - **NEEDS DECISION: self-update for release builds under Device Owner.** Unknown sources and adb
   are blocked, so a sideloaded release build can't be updated. A Device Owner can install its own
   updates silently with `PackageInstaller` from a backend URL; this is not implemented yet.
-- Web categories: the lookup can be plugged in, but ships **empty**. Category blocking needs a
-  domain-category feed (licensed list or backend download).
+- **Web categories:** built from UT1 lists (CC BY-SA 4.0) into a Bloom-filter asset with
+  `tools/build_categories.py` (README 4a). UT1 has no `weapons` list, so that category never
+  matches. Bloom false positives (about 0.1% per probe) can be overridden with `allowDomains`.
+
+## v1.4 wildcard app rule
+
+- `appId:"*"` is used only when no specific rule matches the app (specific rules always win, in
+  any order). With `requiresApproval:true` the block reason is `NEEDS_APPROVAL`, and the overlay
+  offers an `unblock_app` request. `requiresApproval` is now checked before `action:"block"` for
+  every rule.
+- Exempt from `"*"`: KinGuard, dialer/telecom/emergency, launchers, system UI, keyboards,
+  Settings and Contacts. A specific rule on an exempt app still applies.
+- Device Owner `setPackagesSuspended` covers specific rules only. Wildcard enforcement uses the
+  overlay (suspending every non-approved app would risk suspending components the system needs).
