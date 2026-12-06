@@ -1,0 +1,55 @@
+# Production stack for one small cloud VM: Postgres (private) + API + Caddy (HTTPS, web dashboard).
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kinguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: kinguard
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No "ports:" on purpose: the database is never reachable from the internet.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://kinguard:${POSTGRES_PASSWORD}@postgres:5432/kinguard
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
+      JWT_EXPIRES_IN: 7d
+      PORT: 8080
+      HOST: 0.0.0.0
+      CORS_ORIGINS: https://${DOMAIN}
+      LOG_LEVEL: info
+    # Only Caddy talks to the API; no public port.
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        API_URL: https://${DOMAIN}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

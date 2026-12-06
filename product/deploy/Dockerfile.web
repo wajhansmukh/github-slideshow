@@ -1,0 +1,13 @@
+# Builds the parent web dashboard and serves it with Caddy (automatic HTTPS).
+FROM node:22-bookworm AS build
+WORKDIR /app
+COPY parent-app/package.json parent-app/package-lock.json ./
+RUN npm ci
+COPY parent-app/ ./
+ARG API_URL
+ENV EXPO_PUBLIC_API_URL=$API_URL EXPO_PUBLIC_CHILD_PLATFORMS=android,windows
+RUN npx expo export --platform web
+
+FROM caddy:2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv
