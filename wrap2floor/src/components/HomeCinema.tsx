@@ -78,7 +78,7 @@ export default function HomeCinema({ headline, sub }: { headline: string; sub: s
               <div className="mt-7 flex flex-wrap gap-3"><Link href={x.href} className="btn btn-gold">See this service <Arrow /></Link><WaButton href={waFor(x.wa)}>Ask on WhatsApp</WaButton></div>
             </div>))}
           <nav aria-label="Jump to a room" className="absolute right-[-1rem] top-1/2 hidden -translate-y-1/2 lg:block">
-            <div className="absolute bottom-3 right-[5px] top-3 w-px bg-white/25"><div ref={bar} className="h-full w-full origin-top scale-y-0 bg-champagne" /></div>
+            <div className="absolute bottom-3 right-[5px] top-3 w-px bg-white/25"><div ref={bar} className="h-full w-full origin-top bg-champagne" style={{ transform: "scaleY(0)" }} /></div>
             <ol>{CH.map((x, i) => <li key={x.id}><button type="button" onClick={() => go(i)} aria-current={idx === i} className="group flex h-9 w-full items-center justify-end gap-3 text-sm"><span className={`transition-opacity ${idx === i ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}>{x.id}</span><i className={`size-[11px] rounded-full border border-champagne transition ${idx === i ? "bg-champagne" : "bg-night"}`} /></button></li>)}</ol>
           </nav>
           <a href="#services" className="absolute bottom-6 right-24 hidden text-sm text-white/85 lg:block"><span className="link">Skip to all services</span></a>

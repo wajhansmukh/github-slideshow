@@ -13,8 +13,8 @@ for (const name of process.argv.slice(2)) {
   // forward half is recorded, then mirrored, so the loop has no jump
   const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-filter_complex", "[0]split[f][g];[g]reverse[h];[f][h]concat=n=2:v=1,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-movflags", "+faststart", "-an", `public/media/${name}.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
   for (let i = 0; i < N; i++) {
-    const u = i / (N - 1); await p.evaluate(([t, w]) => new Promise((r) => { window.drive.t = t; window.drive.sweep = w; requestAnimationFrame(() => requestAnimationFrame(r)); }), [a + (z - a) * ease(u), ease((u - 0.22) / 0.5)]);
-    const f = await p.screenshot({ type: "jpeg", quality: 92, timeout: 120000 }); if (!ff.stdin.write(f)) await new Promise((r) => ff.stdin.once("drain", r));
+    const u = i / (N - 1); const f = Buffer.from(await p.evaluate(([t, w]) => new Promise((r) => { window.drive.t = t; window.drive.sweep = w; requestAnimationFrame(() => requestAnimationFrame(() => r(document.querySelector("canvas").toDataURL("image/jpeg", 0.93).split(",")[1]))); }), [a + (z - a) * ease(u), ease((u - 0.22) / 0.5)]), "base64");
+    if (!ff.stdin.write(f)) await new Promise((r) => ff.stdin.once("drain", r));
   }
   ff.stdin.end(); await new Promise((r) => ff.on("close", r)); await b.close(); console.log("reel", name);
 }

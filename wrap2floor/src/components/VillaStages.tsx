@@ -25,7 +25,7 @@ export default function VillaStages() {
         <div className="absolute inset-0 bg-[linear-gradient(to_top,rgb(12_10_9/.94),rgb(12_10_9/.25)_58%,transparent)]" />
         <span className="demo right-4 top-24">3D demonstration</span>
         <div className="wrap absolute inset-x-0 bottom-24 lg:bottom-12"><div className="grid">{ST.map((s, i) => <div key={s.h} className="chap [grid-area:1/1] self-end pb-8" data-on={i === on} aria-hidden={i !== on}><h2 className="h2">{s.h}</h2><p className="mt-3 max-w-[48ch] text-lg text-white/90">{s.p}</p></div>)}</div>
-          <div className="h-0.5 bg-white/25"><div ref={bar} className="h-full origin-left scale-x-0 bg-champagne" /></div>
+          <div className="h-0.5 bg-white/25"><div ref={bar} className="h-full origin-left bg-champagne" style={{ transform: "scaleX(0)" }} /></div>
           <ol className="grid grid-cols-4 gap-3 lg:pr-24">{ST.map((s, i) => <li key={s.h}><button type="button" onClick={() => jump(i)} aria-current={i === on ? "step" : undefined} className="min-h-12 w-full pt-2 text-left text-sm leading-snug text-white/70 hover:text-white aria-[current]:text-champagne sm:text-base">{s.h}</button></li>)}</ol></div>
       </div>
     </section>);
