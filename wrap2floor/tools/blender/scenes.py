@@ -129,14 +129,14 @@ def wardrobe():
         if i%2==0:
             s.cyl((0),0,(0,0),0,'gold') if 0 else None; s.tube([(a,N-.33,1.98),(b,N-.33,1.98)],.013,'gold')
             for k in range(13):
-                xx=a+.1+k*(w-.2)/12; hh=s.r.uniform(.75,1.15); s.box((xx-.02,xx+.02),(N-.55,N-.12),(1.92-hh,1.92),['white','dark','book','cushion','fabric','black'][s.r.randrange(6)],bev=.018,seg=2)
+                xx=a+.1+k*(w-.2)/12; hh=s.r.uniform(.75,1.15); s.box((xx-.02,xx+.02),(N-.55,N-.12),(1.92-hh,1.92),['white','fabric','book','cushion','fabric','sheet'][s.r.randrange(6)],bev=.018,seg=2)
             for z in (.08,.32): s.box((a+.02,b-.02),(Y+.1,Y+.12),(z+.01,z+.23),'inside',g='h')
         else:
             for z in (.5,.95,1.4,1.78): 
                 s.box((a+.012,b-.012),(Y+.1,N),(z,z+.022),'inside')
                 for k in range(3): xx=a+.2+k*.34; [s.box((xx-.13,xx+.13),(N-.42,N-.1),(z+.022+j*.045,z+.064+j*.045),['white','fabric','cushion','dark','book'][s.r.randrange(5)],bev=.015,seg=2) for j in range(s.r.randrange(2,6))]
             for z in (.08,.29): s.box((a+.02,b-.02),(Y+.1,Y+.12),(z+.01,z+.2),'inside',g='h')
-        s.area(((a+b)/2,Y+.14,2.07),((a+b)/2,Y+.35,0),(w-.1,.05),7,'ffd09a','A')
+        s.area(((a+b)/2,Y+.13,2.07),((a+b)/2,Y+.42,.6),(w-.1,.05),34,'ffdcb4','A')
     def leaf(i,y,m,kind=''):
         a,b=X0+w*i-.02,X0+w*(i+1)+.02; j=len(s.objs); s.box((a,b),(y,y+.028),(.065,T-.005),m,bev=.003)
         for x in (a,b): s.box((x-.008,x+.008),(y-.006,y+.03),(.065,T-.005),'gold','A',.002); s.box((x-.02,x+.02),(y-.006,y+.03),(.065,T-.005),'chrome','B',.004)

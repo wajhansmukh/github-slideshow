@@ -13,7 +13,7 @@ type Chapter = { id: string; scene: string; still: string; range: [number, numbe
 const CH: Chapter[] = [
   { id: "Welcome", scene: "living", still: "living-hero", range: [0, 0.5], h: "", p: "", href: "", wa: "" },
   { id: "Kitchens", scene: "kitchen", still: "kitchen-hero", range: [0, 1], h: "Kitchen vinyl wrapping", p: "Scratched laminate becomes walnut and marble effect. The cabinets never leave the wall.", href: "/kitchen-vinyl-wrapping-dubai", wa: "Kitchen Vinyl Wrapping" },
-  { id: "Doors", scene: "doors", still: "doors-hero", range: [0, 1], h: "Door vinyl wrapping", p: "Chipped, orange varnish gives way to slim, modern doors with new hardware.", href: "/door-vinyl-wrapping-dubai", wa: "Door Vinyl Wrapping" },
+  { id: "Doors", scene: "doors", still: "doors-hero", range: [0, 1], h: "Door vinyl wrapping", p: "Chipped old varnish gives way to slim, modern doors with new hardware.", href: "/door-vinyl-wrapping-dubai", wa: "Door Vinyl Wrapping" },
   { id: "Washrooms", scene: "washroom", still: "washroom-hero", range: [0, 1], h: "Washroom vinyl wrapping", p: "A faded vanity turns to oak, stone and soft light.", href: "/washroom-vinyl-wrapping-dubai", wa: "Washroom Vinyl Wrapping" },
   { id: "Wardrobes", scene: "wardrobe", still: "wardrobe-hero", range: [0, 1], h: "Wardrobe vinyl wrapping", p: "One wall of worn doors, refinished in walnut and matte sand.", href: "/wardrobe-vinyl-wrapping-dubai", wa: "Wardrobe Vinyl Wrapping" },
   { id: "Furniture", scene: "furniture", still: "furniture-hero", range: [0, 1], h: "Furniture vinyl wrapping", p: "The same table and sideboard, with a surface worth showing.", href: "/furniture-vinyl-wrapping-dubai", wa: "Furniture Vinyl Wrapping" },
@@ -81,7 +81,7 @@ export default function HomeCinema({ headline, sub }: { headline: string; sub: s
             <div className="absolute bottom-3 right-[5px] top-3 w-px bg-white/25"><div ref={bar} className="h-full w-full origin-top scale-y-0 bg-champagne" /></div>
             <ol>{CH.map((x, i) => <li key={x.id}><button type="button" onClick={() => go(i)} aria-current={idx === i} className="group flex h-9 w-full items-center justify-end gap-3 text-sm"><span className={`transition-opacity ${idx === i ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}>{x.id}</span><i className={`size-[11px] rounded-full border border-champagne transition ${idx === i ? "bg-champagne" : "bg-night"}`} /></button></li>)}</ol>
           </nav>
-          <a href="#services" className="absolute bottom-5 right-0 hidden text-sm text-white/85 lg:block"><span className="link">Skip to all services</span></a>
+          <a href="#services" className="absolute bottom-6 right-24 hidden text-sm text-white/85 lg:block"><span className="link">Skip to all services</span></a>
         </div>
       </div>
     </section>

@@ -16,11 +16,14 @@ export default function Dock() {
     try { if (!sessionStorage.getItem("w2f-hi")) t = window.setTimeout(() => setHi(true), 7000); } catch {}
     return () => { removeEventListener("w2f:chat", show); clearTimeout(t); };
   }, []);
+  // the greeting shows once, for a few seconds, and never over a form
+  const form = path === "/quote" || path === "/contact";
+  useEffect(() => { if (!hi) return; const t = setTimeout(() => { setHi(false); try { sessionStorage.setItem("w2f-hi", "1"); } catch {} }, 9000); return () => clearTimeout(t); }, [hi]);
   const quiet = () => { setHi(false); try { sessionStorage.setItem("w2f-hi", "1"); } catch {} };
   const start = () => { quiet(); setUsed(true); setOpen(true); track("chat_open"); };
   return <>
     {used && <Chat open={open} close={() => setOpen(false)} />}
-    {hi && !open && <div className="fixed bottom-[5.6rem] right-4 z-40 w-[min(20rem,calc(100vw-2rem))] bg-white p-5 text-[15px] text-ink shadow-[0_18px_50px_rgb(0_0_0/.28)] lg:bottom-[9.6rem] lg:right-6">
+    {hi && !open && !form && <div className="fixed bottom-[5.6rem] right-4 z-40 w-[min(20rem,calc(100vw-2rem))] bg-white p-5 text-[15px] text-ink shadow-[0_18px_50px_rgb(0_0_0/.28)] lg:bottom-[9.6rem] lg:right-6">
       <button type="button" onClick={quiet} aria-label="Dismiss" className="absolute right-1 top-1 grid size-10 place-items-center text-xl">×</button>
       <p className="pr-7">Welcome to WRAP2FLOOR! Looking to transform your kitchen, doors, wardrobe or villa?</p><button type="button" onClick={start} className="link mt-3 font-medium">Ask the assistant</button></div>}
     <div className={`fixed z-40 flex max-lg:inset-x-0 max-lg:bottom-0 max-lg:pb-[env(safe-area-inset-bottom)] max-lg:bg-night lg:bottom-6 lg:right-6 lg:flex-col lg:gap-3 ${open ? "max-lg:hidden" : ""}`}>

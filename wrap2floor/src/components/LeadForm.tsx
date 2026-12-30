@@ -24,7 +24,7 @@ export default function LeadForm({ service }: { service?: string }) {
       s.addEventListener("load", draw); draw();
     });
   }, [service]);
-  useEffect(() => { if (done) ok.current?.focus(); }, [done]);
+  useEffect(() => { if (!done) return; const r = requestAnimationFrame(() => { ok.current?.focus({ preventScroll: true }); ok.current?.scrollIntoView({ block: "center", behavior: "instant" }); }); return () => cancelAnimationFrame(r); }, [done]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (ph.busy) { setMsg("Your photos are still uploading. One moment, please."); return; }

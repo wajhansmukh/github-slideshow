@@ -27,7 +27,7 @@ def wood(name,stops,rings=5,warpk=.55,pores=9,contrast=.5,planks=0):
 wood('walnut',[(0,'3a281b'),(.35,'533a28'),(.7,'6e4f38'),(1,'87664b')],7,.8,6,.3)
 wood('oak',[(0,'a37f56'),(.4,'c09a6c'),(1,'dabd92')],9,.6,4,.28)
 wood('smoked',[(0,'17120e'),(.5,'2a221b'),(1,'463a2e')],6,.5,4)
-wood('oldwood',[(0,'6e3512'),(.5,'9a5522'),(1,'c07a3a')],4,.8,8,.7)
+wood('oldwood',[(0,'5a3d27'),(.5,'7d5638'),(1,'a37a55')],5,.8,8,.5)
 wood('floor',[(0,'9b7c58'),(.5,'b89b75'),(1,'d3bb97')],10,.4,5,.35,planks=6)
 def marble(name,base,vein,accent,k=1.):
     d1,d2=noise(1,1,2.2)*46,noise(1,1,2.2)*46
@@ -52,7 +52,7 @@ a=ramp(.5+noise(1,1,2)*.16,[(0,'b79f6c'),(.5,'d2bf92'),(1,'ddcfab')]); a-=st*np.
 a-=np.clip(noise(1,1,1.2,4)-2.1,0,2)[...,None]*np.array([60,65,65])
 save('oldlaminate',scratches(scratches(a,150,(90,66,40),1,2),60,(245,238,220),2))
 a=np.asarray(Image.open(f'{OUT}/oldwood.webp'),float); fade=np.clip(noise(1,2,2)*.35+.25,0,.75)[...,None]
-a=a*(1-fade)+fade*np.array([196,160,118]); ch=(noise(1,1,1.5,3)>2.0)[...,None]; a=a*(1-ch)+ch*np.array([206,186,150])
+a=a*(1-fade)+fade*np.array([176,150,120]); ch=(noise(1,1,1.5,3)>2.75)[...,None]; a=a*(1-ch)+ch*np.array([172,146,114])
 save('oldwood',scratches(scratches(a,170,(226,200,160),3,3),80,(60,28,10),4,2))
 a=ramp(.55+noise(1,1,1.6)*.12,[(0,'a89c88'),(.5,'c9bfac'),(1,'ddd5c5')]); p=(gaussian_filter(noise(1,1,1.9),2,mode='wrap')>1.0)[...,None]
 a=a*(1-p)+p*(np.array([150,141,130])+noise(1,1,.9)[...,None]*7); st=np.clip(noise(1,6,2)-.6,0,2)[...,None]; a-=st*np.array([24,30,36]); save('oldplaster',a)
