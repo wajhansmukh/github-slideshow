@@ -4,6 +4,7 @@ import Compare from "@/components/Compare";
 import Reel from "@/components/Reel";
 import Reveal from "@/components/Reveal";
 import ServiceStage from "@/components/ServiceStage";
+import VillaStages from "@/components/VillaStages";
 import { ProjectCard, QuoteBand, Steps } from "@/components/blocks";
 import { Arrow, Crumbs, Faq, JsonLd, Pic, WaButton } from "@/components/ui";
 import { SERVICES, VILLA_TRADES, bySlug } from "@/content/services";
@@ -26,6 +27,7 @@ export default async function Page({ params }: P) {
       <div className="mt-8 grid items-end gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><div><h1 className="text-[1.1rem] !font-sans font-medium text-champagne">{s.h1}</h1><p className="h1 mt-4 font-display !leading-[1.05]">{headline}</p></div><div className="flex flex-wrap gap-3 lg:justify-end"><a href="#quote" className="btn btn-gold">{s.cta}</a><WaButton href={waFor(s.waName)}>WhatsApp</WaButton></div></div></div></section>
     <ServiceStage scene={s.scene} still={s.still} name={s.nav} finishes={s.finishes} path={s.path} before={s.before} after={s.after} />
     <section className="sec"><div className="wrap grid gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"><p className="text-[clamp(1.2rem,1.8vw,1.5rem)] leading-normal">{description}</p><dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2">{s.points.map((p) => <div key={p.h}><dt className="font-display text-2xl">{p.h}</dt><dd className="mt-2 text-ash">{p.p}</dd></div>)}</dl></div></section>
+    {villa && <VillaStages />}
     {villa && <section className="sec bg-stone"><div className="wrap"><h2 className="h2 max-w-[18ch]">Every trade, under one plan</h2><div className="mt-14 space-y-16 lg:space-y-24">{VILLA_TRADES.map((t, i) => <Reveal key={t.h} className={`grid items-center gap-8 lg:grid-cols-12 lg:gap-14`}><div className={`relative lg:col-span-7 ${i % 2 ? "lg:order-2 lg:col-start-6" : ""}`}><Compare name={t.still} label={t.alt} /></div><div className={`lg:col-span-5 ${i % 2 ? "lg:order-1 lg:row-start-1" : ""}`}><h3 className="text-[clamp(1.7rem,2.8vw,2.5rem)]">{t.h}</h3><p className="mt-4 max-w-[46ch] text-lg text-ash">{t.p}</p><p className="mt-6 flex flex-wrap gap-6"><Link href={t.href} className="link flex items-center gap-2 font-medium">{t.key === "villa-renovation" ? "Book a consultation" : "More about this work"} <Arrow /></Link><a href={waFor(t.h)} target="_blank" rel="noopener" className="link font-medium">WhatsApp</a></p></div></Reveal>)}</div></div></section>}
     <section className="sec bg-night text-white"><div className="wrap"><h2 className="h2">How it goes</h2><Steps s={s} /></div></section>
     <section className="sec"><div className="wrap"><div className="flex flex-wrap items-end justify-between gap-5"><h2 className="h2">Before and after</h2>{!projects.length && <p className="max-w-[46ch] text-ash">These are computer-generated demonstrations. Photos of completed customer projects are added here as they are approved for publication.</p>}</div>

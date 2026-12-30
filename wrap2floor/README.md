@@ -105,8 +105,9 @@ export TMPDIR_RENDER=/some/folder
 python tools/blender/textures.py public/textures
 python tools/blender/export.py kitchen 1536 16 && python tools/blender/denoise.py kitchen
 npx gltf-transform meshopt $TMPDIR_RENDER/kitchen.glb public/scenes/kitchen.glb --quantize-texcoord 14
-python tools/blender/render.py stills 1600 1000 72 kitchen && node scripts/stills.mjs stills
-npm run dev -- -p 3100 & node scripts/reels.mjs kitchen
+
+npm run dev -- -p 3100 &   # then, in the same folder:
+node scripts/stills.mjs kitchen && node scripts/reels.mjs kitchen
 ```
 
 ## Tests

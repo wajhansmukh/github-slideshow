@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { fitFov, loadRoom, trimRooms, type FinishSpec, type Room } from "./engine";
 
 /** Mutable state written by scroll / pointer handlers and read once per frame, without React re-renders. */
-export type Drive = { scene: string; next?: string; t: number; sweep: number; pool?: boolean; mode: "path" | "look"; yaw: number; pitch: number; slide?: number; finish?: FinishSpec | null };
+export type Drive = { scene: string; next?: string; t: number; sweep: number; pool?: boolean; mode: "path" | "look"; yaw: number; pitch: number; slide?: number; finish?: FinishSpec | null; /** named still camera, used by scripts/stills.mjs */ cam?: string };
 const damp = THREE.MathUtils.damp;
 
 function Rig({ drive, onReady, snap }: { drive: React.RefObject<Drive>; onReady: (id: string) => void; snap?: boolean }) {
@@ -45,7 +45,8 @@ function Rig({ drive, onReady, snap }: { drive: React.RefObject<Drive>; onReady:
     for (const o of r.slide) { const x = r.data.slide * s.slide * 0.92; if (o.position.x !== x) o.position.x = x; }
     const key = `${curId.current}${d.pool ? "p" : ""}`;
     if (path.current?.key !== key) path.current = { key, fn: r.curve(d.pool) };
-    const f = path.current.fn(s.t, pos.current, aim.current), cam = camera as THREE.PerspectiveCamera, e = r.data.eye;
+    const f = path.current.fn(s.t, pos.current, aim.current), cam = camera as THREE.PerspectiveCamera, e = r.data.eye, still = d.cam ? r.data.cams[d.cam] : null;
+    if (still) { cam.position.fromArray(still.p); cam.lookAt(...(still.t as [number, number, number])); cam.fov = fitFov(still.f, size.width / size.height); cam.updateProjectionMatrix(); return; }
     // blend from the filmed path to standing in the middle of the room
     pos.current.x += (e[0] - pos.current.x) * s.look; pos.current.y += (e[1] - pos.current.y) * s.look; pos.current.z += (e[2] - pos.current.z) * s.look;
     if (s.look > 0.002) { const base = Math.PI, a = base + s.yaw; aim.current.lerp(new THREE.Vector3(pos.current.x + Math.sin(a) * Math.cos(s.pitch) * 5, pos.current.y + Math.sin(s.pitch) * 5, pos.current.z + Math.cos(a) * Math.cos(s.pitch) * 5), s.look); }
@@ -71,7 +72,7 @@ function Adaptive({ max }: { max: number }) {
   return null;
 }
 export default function Stage({ drive, onReady, active = true, snap, label }: { drive: React.RefObject<Drive>; onReady: (id: string) => void; active?: boolean; snap?: boolean; label: string }) {
-  const [max] = useState(() => (snap ? 1 : Math.min(devicePixelRatio, matchMedia("(max-width: 800px)").matches ? 1.5 : 1.75)));
+  const [max] = useState(() => (snap ? devicePixelRatio : Math.min(devicePixelRatio, matchMedia("(max-width: 800px)").matches ? 1.5 : 1.75)));
   return (
     <Canvas role="img" aria-label={label} frameloop={active ? "always" : "never"} dpr={max} camera={{ fov: 50, near: 0.05, far: 140 }}
       gl={{ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: !!snap }} onCreated={({ gl }) => { gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1; gl.setClearColor("#151313"); }}>

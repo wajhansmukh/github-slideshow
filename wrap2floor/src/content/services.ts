@@ -112,7 +112,7 @@ export const SERVICES: Service[] = [
   },
   {
     slug: "villa-renovation-dubai", key: "villa-renovation", nav: "Villa renovation", group: "build", keyword: "Villa Renovation Dubai", waName: "Complete Villa Renovation",
-    h1: "Complete villa renovation in Dubai", title: "Villa Renovation Dubai | Complete Interior & Exterior", meta: "Complete villa renovation in Dubai: electrical, plumbing, painting, joinery, landscaping and pools, planned together by one team. Book a consultation.",
+    h1: "Complete villa renovation in Dubai", title: "Villa Renovation Dubai | Interior & Exterior", meta: "Complete villa renovation in Dubai: electrical, plumbing, painting, joinery, landscaping and pools, planned together by one team. Book a consultation.",
     headline: "From tired villa to finished home.", cta: "Book a villa consultation",
     description: "WRAP2FLOOR provides professional villa renovation services in Dubai, transforming outdated properties into beautiful modern living spaces. From electrical and plumbing works to painting, landscaping, swimming pool renovation, carpentry and complete interior upgrades, we deliver comprehensive renovation solutions.",
     scene: "villa", still: "villa-hero", reel: "villa", tone: "#2c3a52", cams: [{ cam: "landscape", alt: "Renovated villa garden with lawn, pergola and palms at dusk" }, { cam: "b1", alt: "Two-storey villa with timber cladding and pool seen from the garden" }],

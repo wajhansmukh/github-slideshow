@@ -49,7 +49,7 @@ function material(name: string, group: string, spec: { b: Spec; a: Spec }, tb: T
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>
 varying vec2 wU; varying vec2 wL; varying vec3 wP;
-uniform sampler2D tB, tA, lB, lA; uniform vec3 cB, cA; uniform vec4 pB, pA; uniform vec2 texE; uniform float uSweep, uRange, uTime; uniform vec2 uBounds;
+uniform sampler2D tB, tA, lB, lA; uniform vec3 cB, cA; uniform vec4 pB, pA; uniform vec2 texE; uniform float uSweep, uRange, uTime, uFloor; uniform vec2 uBounds;
 float wM = 0.0; float wEdge = 0.0; float wGlow = 0.0; vec4 wPar; vec3 wLight = vec3(0.0);
 vec3 lm(sampler2D t) { return pow(texture2D(t, wL).rgb, vec3(2.2)) * uRange; }`)
       .replace("#include <map_fragment>", `
@@ -67,7 +67,7 @@ wPar = mix(pB, pA, wM); wGlow = wPar.z;`)
       .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance = diffuseColor.rgb * wGlow + vec3(1.0, 0.74, 0.36) * wEdge * 1.6;
 diffuseColor.rgb *= 1.0 - mix(texE.x, texE.y, wM);`)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
-${sky ? "wLight = vec3(0.0); radiance = vec3(0.0);" : leaf ? "wLight = mix(vec3(0.42), vec3(0.62, 0.58, 0.5), wM) * (0.55 + 0.45 * abs(geometryNormal.y)); radiance *= 0.25;" : "wLight = mix(lm(lB), lm(lA), wM); radiance *= clamp(dot(wLight, vec3(0.4)) * 1.5 + 0.08, 0.0, 1.0);"}
+${sky ? "wLight = vec3(0.0); radiance = vec3(0.0);" : leaf ? "wLight = mix(vec3(0.42), vec3(0.62, 0.58, 0.5), wM) * (0.55 + 0.45 * abs(geometryNormal.y)); radiance *= 0.25;" : "wLight = max(mix(lm(lB), lm(lA), wM), vec3(1.0, 0.86, 0.7) * uFloor); radiance *= clamp(dot(wLight, vec3(0.4)) * 1.5 + 0.08, 0.0, 1.0);"}
 irradiance = wLight * PI;`)
       // a gentle contrast curve on top of AgX, to match the look of the offline renders
       .replace("#include <colorspace_fragment>", "#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, smoothstep(vec3(0.0), vec3(1.0), gl_FragColor.rgb), 0.5);\ngl_FragColor.rgb = max(vec3(0.0), mix(vec3(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114))), gl_FragColor.rgb, 1.14));");
@@ -106,7 +106,7 @@ async function build(id: string): Promise<Room> {
   const [data, gltf, lB, lA, env] = await Promise.all([fetch(`${base}.json`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.json() as Promise<SceneData>; }), loader.loadAsync(`${base}.glb`), light(`${base}-b.webp`), light(`${base}-a.webp`), texLoader.loadAsync(`${base}-env.webp`)]);
   env.mapping = THREE.EquirectangularReflectionMapping; env.colorSpace = THREE.SRGBColorSpace;
   const sweep = { value: 0 }, time = { value: 0 }, bounds: [number, number] = [-3, 3];
-  const shared: U = { lB: { value: lB }, lA: { value: lA }, uSweep: sweep, uTime: time, uRange: { value: data.range }, uBounds: { value: new THREE.Vector2() } };
+  const shared: U = { lB: { value: lB }, lA: { value: lA }, uSweep: sweep, uTime: time, uRange: { value: data.range }, uFloor: { value: data.id === "wardrobe" ? 0.42 : 0.03 }, uBounds: { value: new THREE.Vector2() } };
   const mats = new Map<string, Promise<THREE.MeshStandardMaterial>>(), jobs: Promise<void>[] = [], slide: THREE.Object3D[] = [], box = new THREE.Box3();
   const wrapMats: THREE.MeshStandardMaterial[] = [];
   gltf.scene.updateMatrixWorld(true);
