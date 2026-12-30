@@ -15,6 +15,7 @@ function Card({ s, big }: { s: Service; big?: boolean }) {
             <Pic name={`${s.still}-b`} alt="" sizes="(max-width:700px) 92vw, 45vw" className="absolute inset-0 h-full w-full object-cover" />
             <Pic name={`${s.still}-a`} alt={`${s.nav}: ${s.after.toLowerCase()} (3D demonstration)`} sizes="(max-width:700px) 92vw, 45vw" className="absolute inset-0 h-full w-full object-cover transition-[clip-path] duration-[1100ms] ease-[cubic-bezier(.3,.7,.2,1)] [clip-path:inset(0_0_0_0)] pointer-fine:[clip-path:inset(0_0_0_46%)] pointer-fine:group-hover:[clip-path:inset(0_0_0_0)] group-focus-within:[clip-path:inset(0_0_0_0)]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_top,rgb(12_10_9/.88),transparent_58%)]" />
+            <span className="demo left-3 top-3">3D demonstration</span>
             <div className="absolute inset-x-0 bottom-0 p-6 pr-20" style={{ transform: "translateZ(40px)" }}><h3 className={big ? "text-[clamp(1.6rem,2.6vw,2.4rem)]" : "h3"}>{s.nav}</h3><p className="mt-1.5 flex items-center gap-2 text-white/85">{s.cta} <span className="transition-transform group-hover:translate-x-1"><Arrow /></span></p></div>
           </div></Link>
         <a href={waFor(s.waName)} target="_blank" rel="noopener" aria-label={`Ask about ${s.nav.toLowerCase()} on WhatsApp`} className="glass absolute bottom-5 right-5 grid size-12 place-items-center rounded-full hover:bg-[#128c4b]"><WaIcon /></a>
